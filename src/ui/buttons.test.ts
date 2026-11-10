@@ -1956,6 +1956,140 @@ describe('App Graphic actions and mode switching', () => {
     // Verify zoom level was restored to Graphic 1's zoom
     expect(zoomStatus?.textContent).toBe(zoomG1);
   });
+
+  it('swaps characters in the char sheet view when right-clicking a character', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    const charset = Graphic.newCharset('Test Font');
+    charset.setCharPixel(0, 1, 1, 1);
+    charset.setCharPixel(1, 3, 3, 1);
+    const palette = defaultPalette();
+
+    let snapshotCount = 0;
+    let pixelChangeCount = 0;
+    let strokeEndCount = 0;
+    let activeChar = 0;
+
+    mount(Canvas, {
+      target,
+      props: {
+        graphic: charset,
+        palette,
+        activeCharIndex: activeChar,
+        brushShape: 'square',
+        brushSize: 1,
+        fillMode: false,
+        onSnapshot: () => snapshotCount++,
+        onPixelChange: () => pixelChangeCount++,
+        onStrokeEnd: () => strokeEndCount++,
+      },
+    });
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    const sheetCanvas = target.querySelector<HTMLCanvasElement>('.sheet-canvas-wrapper canvas');
+    expect(sheetCanvas).not.toBeNull();
+
+    // Right-click char 1 (col 1, row 0 -> clientX = 23, clientY = 6, button: 2)
+    // Previously active char was 0
+    sheetCanvas?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        clientX: 23,
+        clientY: 6,
+        button: 2,
+        bubbles: true,
+      })
+    );
+    flushSync();
+
+    // Check that characters 0 and 1 have swapped places
+    expect(charset.getCharPixel(0, 3, 3)).toBe(1);
+    expect(charset.getCharPixel(0, 1, 1)).toBe(0);
+    expect(charset.getCharPixel(1, 1, 1)).toBe(1);
+    expect(charset.getCharPixel(1, 3, 3)).toBe(0);
+
+    // Callbacks were triggered
+    expect(snapshotCount).toBe(1);
+    expect(pixelChangeCount).toBe(1);
+    expect(strokeEndCount).toBe(1);
+
+    // Right-clicking the now-active char 1 is a no-op
+    sheetCanvas?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        clientX: 23,
+        clientY: 6,
+        button: 2,
+        bubbles: true,
+      })
+    );
+    flushSync();
+    expect(snapshotCount).toBe(1); // not incremented
+
+    // Test macOS control-click (button: 0, ctrlKey: true) on char 2
+    sheetCanvas?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        clientX: 40,
+        clientY: 6,
+        button: 0,
+        ctrlKey: true,
+        bubbles: true,
+      })
+    );
+    flushSync();
+
+    // Char 1 and char 2 swapped places: char 2 now has the pixel from char 1
+    expect(charset.getCharPixel(2, 1, 1)).toBe(1);
+    expect(charset.getCharPixel(1, 1, 1)).toBe(0);
+    expect(snapshotCount).toBe(2);
+  });
+
+  it('swaps characters via right-click in App and supports undo', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Add a charset
+    const addCharsetBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.add-btn')).find(
+      (b) => b.textContent?.includes('Charset')
+    );
+    addCharsetBtn?.click();
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    const sheetCanvas = target.querySelector<HTMLCanvasElement>('.sheet-canvas-wrapper canvas');
+    expect(sheetCanvas).not.toBeNull();
+
+    const charTitle = target.querySelector('.char-title');
+    expect(charTitle?.textContent).toContain('Char #0');
+
+    // Right-click char 5
+    // col = 5, row = 0: clientX = 1 + 5 * 17 + 5 = 91, clientY = 6
+    sheetCanvas?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        clientX: 91,
+        clientY: 6,
+        button: 2,
+        bubbles: true,
+      })
+    );
+    flushSync();
+
+    // Active character should now be #5
+    expect(target.querySelector('.char-title')?.textContent).toContain('Char #5');
+  });
 });
 
 

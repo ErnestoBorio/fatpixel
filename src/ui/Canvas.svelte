@@ -1476,6 +1476,11 @@
 
   function handleSheetMouseDown(e: MouseEvent) {
     if (!sheetCanvasElem || !charsetInfo) return;
+    const isRightClick = e.button === 2 || (e.button === 0 && e.ctrlKey);
+    if (e.button !== 0 && !isRightClick) return;
+    if (isRightClick) {
+      e.preventDefault();
+    }
     const rect = sheetCanvasElem.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
@@ -1495,6 +1500,21 @@
     if (col >= 0 && col < sheetCols) {
       const idx = row * sheetCols + col;
       if (idx >= 0 && idx < charCount) {
+        if (isRightClick) {
+          if (idx !== activeCharIndex && activeCharsetGraphic) {
+            if (floatingPaste) cancelFloatingPaste();
+            pushHistory();
+            const swapped = activeCharsetGraphic.swapChars(activeCharIndex, idx);
+            activeCharIndex = idx;
+            if (swapped) {
+              onPixelChange?.();
+              onStrokeEnd?.();
+            }
+            redraw();
+          }
+          return;
+        }
+
         if (idx !== activeCharIndex && floatingPaste) {
           cancelFloatingPaste();
         }
@@ -1764,6 +1784,7 @@
             onmousedown={handleSheetMouseDown}
             onmousemove={handleSheetMouseMove}
             onmouseleave={() => { sheetHoverChar = null; redrawSheetCanvas(); }}
+            oncontextmenu={(e) => e.preventDefault()}
           ></canvas>
         </div>
 

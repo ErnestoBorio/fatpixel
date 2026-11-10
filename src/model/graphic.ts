@@ -544,6 +544,7 @@ export class Graphic {
   getCharOrigin(charIndex: number): { x: number; y: number } | null {
     const info = this.charsetInfo();
     if (!info) return null;
+    if (charIndex < 0 || charIndex >= info.charCount) return null;
     const col = charIndex % info.columns;
     const row = Math.floor(charIndex / info.columns);
     return {
@@ -594,6 +595,36 @@ export class Graphic {
         const cur = this.get(orig.x + lx, orig.y + ly) ?? 0;
         const next = cur === 0 ? 1 : 0;
         if (this.set(orig.x + lx, orig.y + ly, next)) {
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
+  swapChars(charIndexA: number, charIndexB: number): boolean {
+    if (charIndexA === charIndexB) return false;
+    const info = this.charsetInfo();
+    if (!info) return false;
+    if (charIndexA < 0 || charIndexA >= info.charCount) return false;
+    if (charIndexB < 0 || charIndexB >= info.charCount) return false;
+    const origA = this.getCharOrigin(charIndexA);
+    const origB = this.getCharOrigin(charIndexB);
+    if (!origA || !origB) return false;
+
+    const stride = this.sheetWidth();
+    let changed = false;
+    for (let ly = 0; ly < this.height; ly++) {
+      const rowOffsetA = (origA.y + ly) * stride + origA.x;
+      const rowOffsetB = (origB.y + ly) * stride + origB.x;
+      for (let lx = 0; lx < this.width; lx++) {
+        const idxA = rowOffsetA + lx;
+        const idxB = rowOffsetB + lx;
+        const valA = this.pixels[idxA];
+        const valB = this.pixels[idxB];
+        if (valA !== valB) {
+          this.pixels[idxA] = valB;
+          this.pixels[idxB] = valA;
           changed = true;
         }
       }

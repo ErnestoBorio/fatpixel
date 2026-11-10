@@ -85,6 +85,32 @@ describe('Graphic Model', () => {
     expect(c.getCharPixel(1, 2, 3)).toBe(1);
     expect(c.get(10, 3)).toBe(1);
   });
+
+  it('swaps two characters in a charset', () => {
+    const c = Graphic.newCharset('chars');
+    c.setCharPixel(1, 2, 3, 1);
+    c.setCharPixel(2, 4, 5, 1);
+
+    expect(c.swapChars(1, 2)).toBe(true);
+    expect(c.getCharPixel(1, 4, 5)).toBe(1);
+    expect(c.getCharPixel(1, 2, 3)).toBe(0);
+    expect(c.getCharPixel(2, 2, 3)).toBe(1);
+    expect(c.getCharPixel(2, 4, 5)).toBe(0);
+
+    // Swapping identical blank chars returns false (no changes)
+    expect(c.swapChars(3, 4)).toBe(false);
+
+    // Swapping same char index returns false
+    expect(c.swapChars(1, 1)).toBe(false);
+
+    // Out of bounds indices return false
+    expect(c.swapChars(-1, 1)).toBe(false);
+    expect(c.swapChars(1, 256)).toBe(false);
+
+    // Non-charset graphic returns false
+    const sprite = Graphic.newSprite('spr');
+    expect(sprite.swapChars(0, 1)).toBe(false);
+  });
 });
 
 describe('Project Serialization', () => {
