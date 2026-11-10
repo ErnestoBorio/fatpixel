@@ -2536,6 +2536,70 @@ describe('App Graphic actions and mode switching', () => {
     shiftDownBtn?.click();
     flushSync();
   });
+
+  it('supports copying and pasting for screen graphics including floating paste, commit and cancel', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    const screen = Graphic.newScreen('TestScreen', 40, 25);
+    screen.setScreenChar(10, 10, 65); // 'A'
+    screen.setScreenCellColors(10, 10, [0, 7]);
+    screen.setScreenChar(11, 10, 66); // 'B'
+    screen.setScreenCellColors(11, 10, [0, 5]);
+
+    const pal = defaultPalette();
+    const clip = copyFromGraphic(screen, pal, { x: 10, y: 10, w: 2, h: 1 });
+    expect(clip.isScreen).toBe(true);
+    expect(clip.width).toBe(2);
+    expect(clip.height).toBe(1);
+
+    const targetScreen = Graphic.newScreen('DestScreen', 40, 25);
+    let floatPaste: any = null;
+
+    const comp = mount(Canvas, {
+      target,
+      props: {
+        graphic: targetScreen,
+        palette: pal,
+        brushShape: 'square',
+        brushSize: 1,
+        fillMode: false,
+        floatingPaste: floatPaste,
+      },
+    });
+    flushSync();
+
+    // 1. Start floating paste
+    comp.startFloatingPaste(clip);
+    flushSync();
+    expect(comp.hasFloatingPaste()).toBe(true);
+
+    // Initial position should be centered on 40x25 screen:
+    // startX = Math.floor((40 - 2) / 2) = 19
+    // startY = Math.floor((25 - 1) / 2) = 12
+    const canvasElem = target.querySelector<HTMLCanvasElement>('.pixel-canvas');
+    expect(canvasElem).toBeDefined();
+
+    // 2. Commit floating paste via Enter
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    flushSync();
+    expect(comp.hasFloatingPaste()).toBe(false);
+    expect(targetScreen.getScreenChar(19, 12)).toBe(65);
+    expect(targetScreen.getScreenCellColors(19, 12)).toEqual([0, 7]);
+    expect(targetScreen.getScreenChar(20, 12)).toBe(66);
+    expect(targetScreen.getScreenCellColors(20, 12)).toEqual([0, 5]);
+
+    // 3. Test cancelFloatingPaste via Escape
+    comp.startFloatingPaste(clip);
+    flushSync();
+    expect(comp.hasFloatingPaste()).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+    expect(comp.hasFloatingPaste()).toBe(false);
+    // Position should NOT have changed from previous state
+    expect(targetScreen.getScreenChar(19, 12)).toBe(65);
+  });
 });
 
 

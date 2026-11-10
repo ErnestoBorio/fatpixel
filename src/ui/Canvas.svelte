@@ -33,7 +33,7 @@
     activeCharIndex = $bindable(0),
     zoomIndex = $bindable(7),
     selectionRect = $bindable<{ x: number; y: number; w: number; h: number } | null>(null),
-    floatingPaste = $bindable<{ x: number; y: number; width: number; height: number; pixels: Uint8Array } | null>(null),
+    floatingPaste = $bindable<{ x: number; y: number; width: number; height: number; pixels: Uint8Array; screenChars?: Uint16Array; screenColors?: Uint8Array } | null>(null),
     showGrid = true,
     onSnapshot,
     onPixelChange,
@@ -55,7 +55,7 @@
     activeCharIndex?: number;
     zoomIndex?: number;
     selectionRect?: { x: number; y: number; w: number; h: number } | null;
-    floatingPaste?: { x: number; y: number; width: number; height: number; pixels: Uint8Array } | null;
+    floatingPaste?: { x: number; y: number; width: number; height: number; pixels: Uint8Array; screenChars?: Uint16Array; screenColors?: Uint8Array } | null;
     showGrid?: boolean;
     onSnapshot?: () => void;
     onPixelChange?: () => void;
@@ -309,18 +309,51 @@
     if (!floatingPaste) return false;
     pushHistory();
     let changed = false;
-    for (let ly = 0; ly < floatingPaste.height; ly++) {
-      for (let lx = 0; lx < floatingPaste.width; lx++) {
-        const gx = floatingPaste.x + lx;
-        const gy = floatingPaste.y + ly;
-        if (inDrawBounds(gx, gy)) {
-          const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
-          if (setPixelVal(gx, gy, val)) {
-            changed = true;
+
+    if (isScreen) {
+      const cols = screenInfo?.columns ?? 40;
+      const rows = screenInfo?.rows ?? 25;
+      const fp = floatingPaste;
+      for (let ly = 0; ly < fp.height; ly++) {
+        for (let lx = 0; lx < fp.width; lx++) {
+          const gx = fp.x + lx;
+          const gy = fp.y + ly;
+          if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
+            const idx = ly * fp.width + lx;
+            if (fp.screenChars) {
+              const charCode = fp.screenChars[idx];
+              if (graphic.setScreenChar(gx, gy, charCode)) {
+                changed = true;
+              }
+            }
+            if (fp.screenColors) {
+              const colOffset = idx * graphic.depth;
+              const colors: number[] = [];
+              for (let s = 0; s < graphic.depth; s++) {
+                colors.push(fp.screenColors[colOffset + s]);
+              }
+              if (graphic.setScreenCellColors(gx, gy, colors)) {
+                changed = true;
+              }
+            }
+          }
+        }
+      }
+    } else {
+      for (let ly = 0; ly < floatingPaste.height; ly++) {
+        for (let lx = 0; lx < floatingPaste.width; lx++) {
+          const gx = floatingPaste.x + lx;
+          const gy = floatingPaste.y + ly;
+          if (inDrawBounds(gx, gy)) {
+            const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
+            if (setPixelVal(gx, gy, val)) {
+              changed = true;
+            }
           }
         }
       }
     }
+
     floatingPaste = null;
     isMovingPaste = false;
     dragPasteStartPt = null;
@@ -336,6 +369,7 @@
 
     if (changed) {
       onPixelChange?.();
+      onStrokeEnd?.();
     }
     redraw();
     return true;
@@ -345,20 +379,66 @@
     commitFloatingPaste();
     selectionRect = null;
     toolBeforePaste = tool;
-    const targetW = drawWidth;
-    const targetH = drawHeight;
-    const startX = Math.floor((targetW - item.width) / 2);
-    const startY = Math.floor((targetH - item.height) / 2);
 
-    const convertedPixels = convertClipboardPixels(item, graphic, palette);
+    if (isScreen) {
+      const cols = screenInfo?.columns ?? 40;
+      const rows = screenInfo?.rows ?? 25;
+      const startX = Math.floor((cols - item.width) / 2);
+      const startY = Math.floor((rows - item.height) / 2);
 
-    floatingPaste = {
-      x: startX,
-      y: startY,
-      width: item.width,
-      height: item.height,
-      pixels: convertedPixels,
-    };
+      let screenChars: Uint16Array;
+      let screenColors: Uint8Array;
+
+      if (item.isScreen && item.screenChars && item.screenColors) {
+        screenChars = new Uint16Array(item.screenChars);
+        if (item.depth === graphic.depth) {
+          screenColors = new Uint8Array(item.screenColors);
+        } else {
+          const totalCells = item.width * item.height;
+          screenColors = new Uint8Array(totalCells * graphic.depth);
+          for (let i = 0; i < totalCells; i++) {
+            for (let s = 0; s < graphic.depth; s++) {
+              screenColors[i * graphic.depth + s] = item.screenColors[i * item.depth + (s % item.depth)];
+            }
+          }
+        }
+      } else {
+        const totalCells = item.width * item.height;
+        screenChars = new Uint16Array(totalCells);
+        screenColors = new Uint8Array(totalCells * graphic.depth);
+        for (let i = 0; i < totalCells; i++) {
+          screenChars[i] = item.pixels[i];
+          for (let s = 0; s < graphic.depth; s++) {
+            screenColors[i * graphic.depth + s] = graphic.slots[s] ?? s;
+          }
+        }
+      }
+
+      floatingPaste = {
+        x: startX,
+        y: startY,
+        width: item.width,
+        height: item.height,
+        pixels: item.pixels,
+        screenChars,
+        screenColors,
+      };
+    } else {
+      const targetW = drawWidth;
+      const targetH = drawHeight;
+      const startX = Math.floor((targetW - item.width) / 2);
+      const startY = Math.floor((targetH - item.height) / 2);
+
+      const convertedPixels = convertClipboardPixels(item, graphic, palette);
+
+      floatingPaste = {
+        x: startX,
+        y: startY,
+        width: item.width,
+        height: item.height,
+        pixels: convertedPixels,
+      };
+    }
     redraw();
   }
 
@@ -614,8 +694,30 @@
       const cs = linkedCharset;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const charCode = graphic.getScreenChar(c, r);
-          const cellColors = graphic.getScreenCellColors(c, r);
+          let charCode = graphic.getScreenChar(c, r);
+          let cellColors = graphic.getScreenCellColors(c, r);
+
+          if (floatingPaste?.screenChars && floatingPaste?.screenColors) {
+            const pasteLx = c - floatingPaste.x;
+            const pasteLy = r - floatingPaste.y;
+            if (
+              pasteLx >= 0 &&
+              pasteLx < floatingPaste.width &&
+              pasteLy >= 0 &&
+              pasteLy < floatingPaste.height
+            ) {
+              const pasteIdx = pasteLy * floatingPaste.width + pasteLx;
+              charCode = floatingPaste.screenChars[pasteIdx];
+              const depth = graphic.depth;
+              const colOffset = pasteIdx * depth;
+              const pastedCellCols: number[] = [];
+              for (let s = 0; s < depth; s++) {
+                pastedCellCols.push(floatingPaste.screenColors[colOffset + s]);
+              }
+              cellColors = pastedCellCols;
+            }
+          }
+
           const cellX = offsetX + c * cellW;
           const cellY = offsetY + r * cellH;
 
@@ -1520,10 +1622,12 @@
       if (pt.x !== selectionStartPt.x || pt.y !== selectionStartPt.y) {
         hasDraggedSelection = true;
       }
+      const maxBoundX = isScreen ? (screenInfo?.columns ?? 40) : drawWidth;
+      const maxBoundY = isScreen ? (screenInfo?.rows ?? 25) : drawHeight;
       const minX = Math.max(0, Math.min(selectionStartPt.x, pt.x));
-      const maxX = Math.min(drawWidth - 1, Math.max(selectionStartPt.x, pt.x));
+      const maxX = Math.min(maxBoundX - 1, Math.max(selectionStartPt.x, pt.x));
       const minY = Math.max(0, Math.min(selectionStartPt.y, pt.y));
-      const maxY = Math.min(drawHeight - 1, Math.max(selectionStartPt.y, pt.y));
+      const maxY = Math.min(maxBoundY - 1, Math.max(selectionStartPt.y, pt.y));
       selectionRect = {
         x: minX,
         y: minY,

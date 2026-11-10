@@ -546,6 +546,77 @@ describe('Clipboard and Copy & Paste', () => {
     expect(hires.get(3, 3)).toBe(0);
   });
 
+  it('copies full screen and pastes into another screen', async () => {
+    const { copyFromGraphic, pasteToGraphic } = await import('./clipboard');
+    const scr1 = Graphic.newScreen('Screen1', 40, 25);
+    scr1.setScreenChar(0, 0, 65); // 'A'
+    scr1.setScreenCellColors(0, 0, [0, 5]);
+    scr1.setScreenChar(10, 5, 66); // 'B'
+    scr1.setScreenCellColors(10, 5, [1, 2]);
+
+    const clip = copyFromGraphic(scr1);
+    expect(clip.isScreen).toBe(true);
+    expect(clip.width).toBe(40);
+    expect(clip.height).toBe(25);
+    expect(clip.screenChars).toBeDefined();
+    expect(clip.screenColors).toBeDefined();
+
+    const scr2 = Graphic.newScreen('Screen2', 40, 25);
+    const { pastedW, pastedH } = pasteToGraphic(scr2, clip);
+    expect(pastedW).toBe(40);
+    expect(pastedH).toBe(25);
+    expect(scr2.getScreenChar(0, 0)).toBe(65);
+    expect(scr2.getScreenCellColors(0, 0)).toEqual([0, 5]);
+    expect(scr2.getScreenChar(10, 5)).toBe(66);
+    expect(scr2.getScreenCellColors(10, 5)).toEqual([1, 2]);
+    expect(scr2.getScreenChar(1, 1)).toBe(32);
+  });
+
+  it('copies a selection from a screen and pastes at target position', async () => {
+    const { copyFromGraphic, pasteToGraphic } = await import('./clipboard');
+    const src = Graphic.newScreen('SrcScreen', 40, 25);
+    src.setScreenChar(5, 5, 88); // 'X'
+    src.setScreenCellColors(5, 5, [3, 7]);
+    src.setScreenChar(6, 5, 89); // 'Y'
+    src.setScreenCellColors(6, 5, [0, 2]);
+
+    const sel = { x: 5, y: 5, w: 3, h: 2 };
+    const clip = copyFromGraphic(src, undefined, sel);
+    expect(clip.isScreen).toBe(true);
+    expect(clip.width).toBe(3);
+    expect(clip.height).toBe(2);
+    expect(clip.screenChars![0]).toBe(88);
+    expect(clip.screenChars![1]).toBe(89);
+
+    const dst = Graphic.newScreen('DstScreen', 40, 25);
+    pasteToGraphic(dst, clip, 0, { x: 12, y: 8 });
+    expect(dst.getScreenChar(12, 8)).toBe(88);
+    expect(dst.getScreenCellColors(12, 8)).toEqual([3, 7]);
+    expect(dst.getScreenChar(13, 8)).toBe(89);
+    expect(dst.getScreenCellColors(13, 8)).toEqual([0, 2]);
+  });
+
+  it('supports clipboard interop between sprites and screens', async () => {
+    const { copyFromGraphic, pasteToGraphic } = await import('./clipboard');
+    // Sprite to Screen
+    const sprite = Graphic.newSprite('Sprite', 4, 4);
+    sprite.set(0, 0, 42);
+    sprite.set(1, 1, 65);
+    const spriteClip = copyFromGraphic(sprite);
+
+    const screen = Graphic.newScreen('TargetScreen', 40, 25);
+    pasteToGraphic(screen, spriteClip, 0, { x: 2, y: 2 });
+    expect(screen.getScreenChar(2, 2)).toBe(42);
+    expect(screen.getScreenChar(3, 3)).toBe(65);
+
+    // Screen to Sprite
+    const screenClip = copyFromGraphic(screen, undefined, { x: 2, y: 2, w: 2, h: 2 });
+    const targetSprite = Graphic.newSprite('DstSprite', 8, 8);
+    pasteToGraphic(targetSprite, screenClip, 0, { x: 0, y: 0 });
+    expect(targetSprite.get(0, 0)).toBe(42 % targetSprite.depth);
+    expect(targetSprite.get(1, 1)).toBe(65 % targetSprite.depth);
+  });
+
   it('detaches bpp from pixel aspect ratio from size', () => {
     const g = Graphic.newSprite('Test', 24, 21);
     expect(g.bpp).toBe(1);

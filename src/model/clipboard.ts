@@ -10,6 +10,10 @@ export interface ClipboardItem {
   pixels: Uint8Array;
   rgbColors?: Rgb[];
   transparentSlot?: number | null;
+  isScreen?: boolean;
+  screenChars?: Uint16Array;
+  screenColors?: Uint8Array;
+  charsetId?: string;
 }
 
 let memoryClipboard: ClipboardItem | null = null;
@@ -20,6 +24,8 @@ export function getMemoryClipboard(): ClipboardItem | null {
         ...memoryClipboard,
         pixels: new Uint8Array(memoryClipboard.pixels),
         rgbColors: memoryClipboard.rgbColors ? [...memoryClipboard.rgbColors] : undefined,
+        screenChars: memoryClipboard.screenChars ? new Uint16Array(memoryClipboard.screenChars) : undefined,
+        screenColors: memoryClipboard.screenColors ? new Uint8Array(memoryClipboard.screenColors) : undefined,
       }
     : null;
 }
@@ -30,6 +36,8 @@ export function setMemoryClipboard(item: ClipboardItem | null): void {
         ...item,
         pixels: new Uint8Array(item.pixels),
         rgbColors: item.rgbColors ? [...item.rgbColors] : undefined,
+        screenChars: item.screenChars ? new Uint16Array(item.screenChars) : undefined,
+        screenColors: item.screenColors ? new Uint8Array(item.screenColors) : undefined,
       }
     : null;
 }
@@ -74,6 +82,48 @@ export function copyFromGraphic(
   const maxH = Math.max(1, graphic.height - startY);
   const w = selection ? Math.max(1, Math.min(selection.w, maxW)) : graphic.width;
   const h = selection ? Math.max(1, Math.min(selection.h, maxH)) : graphic.height;
+
+  if (graphic.isScreen()) {
+    const screenChars = new Uint16Array(w * h);
+    const screenColors = new Uint8Array(w * h * graphic.depth);
+    const pixels = new Uint8Array(w * h);
+    const rgbColors: Rgb[] = new Array(w * h);
+
+    for (let ly = 0; ly < h; ly++) {
+      for (let lx = 0; lx < w; lx++) {
+        const gx = startX + lx;
+        const gy = startY + ly;
+        const charCode = graphic.getScreenChar(gx, gy);
+        const cellCols = graphic.getScreenCellColors(gx, gy);
+        const idx = ly * w + lx;
+        screenChars[idx] = charCode;
+        const colOffset = idx * graphic.depth;
+        for (let s = 0; s < graphic.depth; s++) {
+          screenColors[colOffset + s] = cellCols[s] ?? (graphic.slots[s] ?? s);
+        }
+        pixels[idx] = charCode & 0xff;
+        const repColorIdx = cellCols[1] ?? cellCols[0] ?? 0;
+        rgbColors[idx] = palette.colors[repColorIdx] ?? { r: 255, g: 255, b: 255 };
+      }
+    }
+
+    const item: ClipboardItem = {
+      width: w,
+      height: h,
+      depth: graphic.depth,
+      pixelMode: graphic.pixelMode,
+      pixels,
+      rgbColors,
+      transparentSlot: graphic.transparentSlot,
+      isScreen: true,
+      screenChars,
+      screenColors,
+      charsetId: graphic.kind.kind === 'screen' ? graphic.kind.charsetId : undefined,
+    };
+
+    setMemoryClipboard(item);
+    return item;
+  }
 
   const pixels = new Uint8Array(w * h);
   const rgbColors: Rgb[] = new Array(w * h);
@@ -224,6 +274,31 @@ export function pasteToGraphic(
 
   const pastedW = Math.min(item.width, targetW - startX);
   const pastedH = Math.min(item.height, targetH - startY);
+
+  if (graphic.isScreen()) {
+    for (let ly = 0; ly < pastedH; ly++) {
+      for (let lx = 0; lx < pastedW; lx++) {
+        const destX = startX + lx;
+        const destY = startY + ly;
+        const srcIdx = ly * item.width + lx;
+        if (item.isScreen && item.screenChars && item.screenColors) {
+          const charCode = item.screenChars[srcIdx];
+          const cellCols: number[] = [];
+          const srcColOffset = srcIdx * item.depth;
+          for (let s = 0; s < graphic.depth; s++) {
+            const srcCol = item.screenColors[srcColOffset + (s % item.depth)];
+            cellCols.push(srcCol);
+          }
+          graphic.setScreenChar(destX, destY, charCode);
+          graphic.setScreenCellColors(destX, destY, cellCols);
+        } else {
+          const charCode = item.pixels[srcIdx];
+          graphic.setScreenChar(destX, destY, charCode);
+        }
+      }
+    }
+    return { pastedW, pastedH };
+  }
 
   const convertedPixels = convertClipboardPixels(item, graphic, palette ?? defaultPalette());
 
