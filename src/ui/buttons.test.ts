@@ -2214,7 +2214,149 @@ describe('App Graphic actions and mode switching', () => {
 
     vi.restoreAllMocks();
   });
+
+  it('allows selecting which charset a screen uses from the Characters sheet, GraphicsPanel, and MenuBar', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // 1. Add C64 PETSCII Lower Charset
+    const graphicMenuBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.menu-btn')).find(
+      (b) => b.textContent?.trim() === 'Graphic'
+    );
+    graphicMenuBtn?.click();
+    flushSync();
+
+    const newLowerCharsetBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('C64 PETSCII Lower')
+    );
+    newLowerCharsetBtn?.click();
+    flushSync();
+
+    // 2. Add CP437 Charset
+    graphicMenuBtn?.click();
+    flushSync();
+    const newCp437Btn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('CP437')
+    );
+    newCp437Btn?.click();
+    flushSync();
+
+    // 3. Add a Screen
+    graphicMenuBtn?.click();
+    flushSync();
+    const newScreenBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('New Screen')
+    );
+    newScreenBtn?.click();
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    // Verify screen is active
+    const sheetTitle = target.querySelector('.charset-sheet-panel .sheet-title');
+    expect(sheetTitle?.textContent).toBe('Characters');
+
+    // 4. Verify the sheet header has .sheet-charset-select
+    const sheetSelect = target.querySelector<HTMLSelectElement>('.sheet-charset-select');
+    expect(sheetSelect).toBeTruthy();
+    expect(sheetSelect?.options.length).toBeGreaterThanOrEqual(2);
+
+    // Initial linked charset should match CP437 since it was the active charset when screen was created
+    expect(sheetSelect?.value).toContain('CP437');
+
+    // 5. Switch charset in the sheet header to C64 PETSCII Lower
+    const lowerOption = Array.from(sheetSelect!.options).find((opt) => opt.value.includes('Lower'));
+    expect(lowerOption).toBeDefined();
+
+    sheetSelect!.value = lowerOption!.value;
+    sheetSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+
+    // Verify Properties panel .charset-select is synchronized
+    const panelSelect = target.querySelector<HTMLSelectElement>('.graphics-panel .charset-select');
+    expect(panelSelect?.value).toBe(lowerOption!.value);
+
+    // 6. Test undo restores previous charset
+    const editMenuBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.menu-btn')).find(
+      (b) => b.textContent?.trim() === 'Edit'
+    );
+    editMenuBtn?.click();
+    flushSync();
+
+    const undoBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('Undo')
+    );
+    undoBtn?.click();
+    flushSync();
+
+    expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toContain('CP437');
+
+    // 7. Test switching charset via GraphicsPanel .charset-select
+    const panelSelectAfterUndo = target.querySelector<HTMLSelectElement>('.graphics-panel .charset-select');
+    panelSelectAfterUndo!.value = lowerOption!.value;
+    panelSelectAfterUndo!.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+
+    expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toBe(lowerOption!.value);
+
+    // 8. Test selecting charset from MenuBar Graphic -> Screen Charset
+    graphicMenuBtn?.click();
+    flushSync();
+
+    expect(target.querySelector('.dropdown')?.textContent).toContain('Screen Charset');
+
+    const cp437MenuOption = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => !b.textContent?.includes('New') && b.textContent?.includes('CP437')
+    );
+    expect(cp437MenuOption).toBeDefined();
+    cp437MenuOption?.click();
+    flushSync();
+
+    const pill1 = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (pill1) {
+      pill1.click();
+      flushSync();
+    }
+
+    expect(target.querySelector<HTMLSelectElement>('.graphics-panel .charset-select')?.value).toContain('CP437');
+    expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toContain('CP437');
+
+    // 9. Test renaming a charset synchronizes screen charset link
+    // Select CP437 in graphics list
+    const cp437Btn = target.querySelector<HTMLButtonElement>('.graphic-item button.select-btn[title*="CP437"]');
+    cp437Btn?.click();
+    flushSync();
+
+    const nameInput = target.querySelector<HTMLInputElement>('.graphics-panel input.text-input');
+    expect(nameInput?.value).toContain('CP437');
+    nameInput!.value = 'Renamed CP437';
+    nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    nameInput!.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+
+    // Switch back to screen
+    const screenBtn = target.querySelector<HTMLButtonElement>('.graphic-item button.select-btn[title*="screen"]');
+    screenBtn?.click();
+    flushSync();
+
+    const pill2 = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (pill2) {
+      pill2.click();
+      flushSync();
+    }
+
+    expect(target.querySelector<HTMLSelectElement>('.graphics-panel .charset-select')?.value).toBe('Renamed CP437');
+    expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toBe('Renamed CP437');
+  });
 });
+
 
 
 

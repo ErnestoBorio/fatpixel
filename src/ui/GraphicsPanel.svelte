@@ -231,7 +231,15 @@
           oninput={(e) => {
             const val = (e.target as HTMLInputElement).value;
             if (activeGraphic) {
+              const oldName = activeGraphic.name;
               activeGraphic.name = val;
+              if (activeGraphic.isCharset()) {
+                for (const g of project.graphics) {
+                  if (g.isScreen() && g.kind.kind === 'screen' && g.kind.charsetId === oldName) {
+                    g.kind.charsetId = val;
+                  }
+                }
+              }
             }
           }}
           onchange={() => {
@@ -392,12 +400,13 @@
       {:else if activeGraphic.isScreen()}
         {@const info = activeGraphic.screenInfo()}
         {#if info}
+          {@const linkedCs = project.findCharsetForScreen(activeGraphic)}
           <!-- Linked Charset selector -->
           <div class="field-row">
             <span class="label">Charset:</span>
             <select
               class="charset-select"
-              value={info.charsetId ?? ''}
+              value={linkedCs?.name ?? info.charsetId ?? ''}
               onchange={(e) => {
                 const val = (e.target as HTMLSelectElement).value;
                 onBeforeChange?.();

@@ -4,6 +4,7 @@
   import type { CharsetPresetType } from '../model/defaultCharset';
   import { getShortcuts } from '../platform';
   import type { HelpTab } from './HelpModal.svelte';
+  import type { Graphic } from '../model/graphic';
 
   let shortcuts = $derived(getShortcuts());
 
@@ -27,6 +28,10 @@
     onDeselect,
     canDeselect = false,
     isCharset = false,
+    isScreen = false,
+    charsets = [],
+    currentCharsetName,
+    onSelectCharset,
     onClear,
     onInvert,
     canInvert = true,
@@ -54,6 +59,10 @@
     canDeselect?: boolean;
     canInvert?: boolean;
     isCharset?: boolean;
+    isScreen?: boolean;
+    charsets?: Graphic[];
+    currentCharsetName?: string;
+    onSelectCharset?: (charsetId: string) => void;
     showGrid?: boolean;
     showLeftPanel?: boolean;
     showRightPanel?: boolean;
@@ -269,6 +278,18 @@
         <button class="dropdown-item" onclick={() => { onNewScreen?.(); closeMenu(); }}>
           <span>New Screen</span>
         </button>
+        {#if isScreen && charsets && charsets.length > 0}
+          <div class="dropdown-divider"></div>
+          <div class="dropdown-section-title">Screen Charset</div>
+          {#each charsets as cs}
+            <button
+              class="dropdown-item"
+              onclick={() => { onSelectCharset?.(cs.name); closeMenu(); }}
+            >
+              <span>{currentCharsetName === cs.name ? '✓ ' : '  '}{cs.name}</span>
+            </button>
+          {/each}
+        {/if}
         <div class="dropdown-divider"></div>
         <div class="dropdown-section-title">Apply System Preset</div>
         {#each SYSTEM_PRESETS as preset}

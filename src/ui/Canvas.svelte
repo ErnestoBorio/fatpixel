@@ -197,10 +197,18 @@
 
   let isCharset = $derived(graphic.isCharset());
   let isScreen = $derived(graphic.isScreen());
-  let screenInfo = $derived(graphic.screenInfo());
-  let linkedCharset = $derived(
-    project && isScreen ? project.findCharsetForScreen(graphic) : null
-  );
+  let screenInfo = $derived.by(() => {
+    projectRevision;
+    return graphic.screenInfo();
+  });
+  let linkedCharset = $derived.by(() => {
+    projectRevision;
+    return project && isScreen ? project.findCharsetForScreen(graphic) : null;
+  });
+  let availableCharsets = $derived.by(() => {
+    projectRevision;
+    return (project?.graphics ?? []).filter((g: Graphic) => g.isCharset());
+  });
   let activeCharsetGraphic = $derived(
     isCharset ? graphic : (isScreen ? linkedCharset : null)
   );
@@ -1808,7 +1816,35 @@
     {#if showFloatingPanel}
       <div class="charset-sheet-panel">
         <div class="sheet-header">
-          <span class="sheet-title">{isScreen ? 'Characters' : '256-Char Sheet'}</span>
+          <div class="sheet-title-group">
+            <span class="sheet-title">{isScreen ? 'Characters' : '256-Char Sheet'}</span>
+            {#if isScreen}
+              <select
+                class="sheet-charset-select"
+                value={linkedCharset?.name ?? ''}
+                title="Select Charset for this Screen"
+                aria-label="Screen Charset"
+                onmousedown={(e) => e.stopPropagation()}
+                onchange={(e) => {
+                  const val = (e.target as HTMLSelectElement).value;
+                  onSnapshot?.();
+                  if (graphic.kind.kind === 'screen') {
+                    graphic.kind.charsetId = val || undefined;
+                  }
+                  onColorChange?.();
+                  recalculateOffsets();
+                  redraw();
+                }}
+              >
+                {#each availableCharsets as cs}
+                  <option value={cs.name}>{cs.name}</option>
+                {/each}
+                {#if availableCharsets.length === 0}
+                  <option value="">(No Charset in Project)</option>
+                {/if}
+              </select>
+            {/if}
+          </div>
           <div class="sheet-actions">
             <button
               type="button"
@@ -2092,14 +2128,45 @@
   }
   .sheet-title-group {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    flex: 1;
+    min-width: 0;
   }
   .sheet-title {
     font-weight: 600;
     font-size: 12px;
     color: #ffffff;
     letter-spacing: -0.1px;
+    white-space: nowrap;
+  }
+  .sheet-charset-select {
+    flex: 1;
+    min-width: 0;
+    max-width: 175px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    outline: none;
+    cursor: pointer;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sheet-charset-select:hover {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .sheet-charset-select:focus {
+    border-color: #0a84ff;
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.3);
+  }
+  .sheet-charset-select option {
+    background: #1c1c1e;
+    color: #ffffff;
   }
   .sheet-actions {
     display: flex;

@@ -63,6 +63,7 @@
     Math.min(Math.max(0, initialSettings.activeCharIndex ?? 0), 255)
   );
   let history = $state(new History<ProjectSnapshot>(100, cloneProjectSnapshot));
+  let historyVersion = $state(0);
   let stateVersion = $state(0);
 
   let tool = $state<ToolType>(
@@ -325,6 +326,7 @@
 
   function pushHistorySnapshot() {
     history.pushSnapshot(createProjectSnapshot());
+    historyVersion++;
   }
 
   function handleUndo() {
@@ -334,6 +336,7 @@
     if (prev) {
       project.graphics = prev.graphics;
       activeGraphicIndex = Math.min(prev.activeGraphicIndex, project.graphics.length - 1);
+      historyVersion++;
       notifyGraphicChange();
     }
   }
@@ -345,6 +348,7 @@
     if (next) {
       project.graphics = next.graphics;
       activeGraphicIndex = Math.min(next.activeGraphicIndex, project.graphics.length - 1);
+      historyVersion++;
       notifyGraphicChange();
     }
   }
@@ -410,6 +414,7 @@
         activeGraphicIndex = 0;
         activeCharIndex = 0;
         history.clear();
+        historyVersion++;
         isDirty = false;
         notifyGraphicChange();
         saveNow();
@@ -540,9 +545,11 @@
 
   function addScreen() {
     pushHistorySnapshot();
-    let charset = project.graphics.find((g) => g.isCharset());
+    let charset = activeGraphic?.isCharset()
+      ? activeGraphic
+      : (activeGraphic?.isScreen() ? project.findCharsetForScreen(activeGraphic) : null) ?? project.graphics.find((g) => g.isCharset());
     if (!charset) {
-      charset = createDefaultCharset('c64_upper', 'C64 Charset');
+      charset = createDefaultCharset('c64_upper', 'C64 PETSCII Upper Charset 1');
       project.graphics = [...project.graphics, charset];
     }
     const name = `screen ${project.graphics.length + 1}`;
@@ -1030,8 +1037,8 @@
 
 <div class="app-shell">
   <MenuBar
-    canUndo={history.canUndo()}
-    canRedo={history.canRedo()}
+    canUndo={historyVersion >= 0 && history.canUndo()}
+    canRedo={historyVersion >= 0 && history.canRedo()}
     canPaste={clipboardHasItem}
     canDeselect={canvasRef?.hasSelection?.() || canvasRef?.hasFloatingPaste?.()}
     canInvert={activeGraphic.depth === 2}
@@ -1053,7 +1060,17 @@
     onCopy={handleCopy}
     onPaste={handlePaste}
     onDeselect={handleDeselect}
-    isCharset={activeGraphic.isCharset()}
+    isCharset={activeGraphic?.isCharset() ?? false}
+    isScreen={activeGraphic?.isScreen() ?? false}
+    charsets={project.graphics.filter((g) => g.isCharset())}
+    currentCharsetName={activeGraphic?.isScreen() ? (project.findCharsetForScreen(activeGraphic)?.name ?? activeGraphic.screenInfo()?.charsetId) : undefined}
+    onSelectCharset={(charsetId) => {
+      if (activeGraphic?.isScreen() && activeGraphic.kind.kind === 'screen') {
+        pushHistorySnapshot();
+        activeGraphic.kind.charsetId = charsetId;
+        notifyGraphicChange();
+      }
+    }}
     onClear={handleClear}
     onInvert={handleInvert}
     onNewSprite={addSprite}
