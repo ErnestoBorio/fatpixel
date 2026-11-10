@@ -1,6 +1,7 @@
 <script lang="ts">
   import { APP_VERSION } from '../version';
   import { SYSTEM_PRESETS } from '../model/presets';
+  import type { CharsetPresetType } from '../model/defaultCharset';
   import { getShortcuts } from '../platform';
   import type { HelpTab } from './HelpModal.svelte';
 
@@ -73,7 +74,7 @@
     onClear?: () => void;
     onInvert?: () => void;
     onNewSprite?: () => void;
-    onNewCharset?: () => void;
+    onNewCharset?: (preset?: CharsetPresetType) => void;
     onNewScreen?: () => void;
     onApplyPreset?: (presetId: string) => void;
     onZoomIn?: () => void;
@@ -248,8 +249,17 @@
         <button class="dropdown-item" onclick={() => { onNewSprite?.(); closeMenu(); }}>
           <span>New Sprite</span>
         </button>
-        <button class="dropdown-item" onclick={() => { onNewCharset?.(); closeMenu(); }}>
-          <span>New Charset</span>
+        <button class="dropdown-item" onclick={() => { onNewCharset?.('c64_upper'); closeMenu(); }}>
+          <span>New Charset (C64 Uppercase)</span>
+        </button>
+        <button class="dropdown-item" onclick={() => { onNewCharset?.('c64_lower'); closeMenu(); }}>
+          <span>New Charset (C64 Lowercase)</span>
+        </button>
+        <button class="dropdown-item" onclick={() => { onNewCharset?.('cp437'); closeMenu(); }}>
+          <span>New Charset (CP437)</span>
+        </button>
+        <button class="dropdown-item" onclick={() => { onNewCharset?.('blank'); closeMenu(); }}>
+          <span>New Blank Charset</span>
         </button>
         <button class="dropdown-item" onclick={() => { onNewScreen?.(); closeMenu(); }}>
           <span>New Screen</span>

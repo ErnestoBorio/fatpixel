@@ -3,6 +3,7 @@
   import type { Palette } from '../model/palette';
   import type { Graphic } from '../model/graphic';
   import { slotColor } from '../model/render';
+  import { CHARSET_PRESETS, type CharsetPresetType } from '../model/defaultCharset';
 
   let {
     project,
@@ -23,12 +24,14 @@
     onBeforeChange?: () => void;
     onGraphicChange?: () => void;
     onAddSprite?: () => void;
-    onAddCharset?: () => void;
+    onAddCharset?: (preset?: CharsetPresetType) => void;
     onAddScreen?: () => void;
     onDuplicateGraphic?: (idx: number) => void;
     onDeleteGraphic?: (idx: number) => void;
     onReorderGraphics?: (fromIdx: number, toIdx: number) => void;
   }>();
+
+  let showCharsetMenu = $state(false);
 
   let activeGraphic = $derived.by(() => {
     projectRevision;
@@ -211,6 +214,8 @@
     return `${g.width}×${g.height} · ${bpp}bpp (${aspect})`;
   }
 </script>
+
+<svelte:window onclick={() => { if (showCharsetMenu) showCharsetMenu = false; }} />
 
 <div class="graphics-panel">
   <!-- Active graphic properties (top of panel) -->
@@ -482,9 +487,43 @@
         <button class="add-btn" onclick={() => onAddSprite?.()} title="Add new C64 Sprite (24×21, 1 bpp)">
           + Sprite
         </button>
-        <button class="add-btn" onclick={() => onAddCharset?.()} title="Add new CP437 Charset (9×16, 256 chars)">
-          + Charset
-        </button>
+        <div class="charset-add-group">
+          <button
+            class="add-btn charset-main-btn"
+            onclick={() => onAddCharset?.('c64_upper')}
+            title="Add new C64 Charset (8×8, 256 chars)"
+          >
+            + Charset
+          </button>
+          <button
+            class="add-btn charset-arrow-btn {showCharsetMenu ? 'active' : ''}"
+            onclick={(e) => {
+              e.stopPropagation();
+              showCharsetMenu = !showCharsetMenu;
+            }}
+            title="Choose Charset preset (C64 Uppercase, C64 Lowercase, CP437, Blank)"
+          >
+            ▾
+          </button>
+          {#if showCharsetMenu}
+            <div class="charset-preset-menu" role="menu">
+              {#each CHARSET_PRESETS as preset}
+                <button
+                  class="preset-item"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    onAddCharset?.(preset.id);
+                    showCharsetMenu = false;
+                  }}
+                  title={preset.description}
+                >
+                  <span class="preset-name">{preset.label}</span>
+                  <span class="preset-dim">{preset.width}×{preset.height}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
         <button class="add-btn" onclick={() => onAddScreen?.()} title="Add new Screen (e.g. 40×25 chars)">
           + Screen
         </button>
@@ -624,6 +663,70 @@
     background: rgba(10, 132, 255, 0.25);
     color: #ffffff;
     border-color: rgba(10, 132, 255, 0.5);
+  }
+  .charset-add-group {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .charset-main-btn {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right: none;
+    padding-right: 5px;
+  }
+  .charset-arrow-btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    padding: 3px 5px;
+    font-size: 8px;
+    line-height: 1;
+  }
+  .charset-arrow-btn.active {
+    background: rgba(10, 132, 255, 0.35);
+    color: #ffffff;
+    border-color: rgba(10, 132, 255, 0.6);
+  }
+  .charset-preset-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    background: #1c1c1e;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    z-index: 1000;
+    min-width: 220px;
+  }
+  .preset-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: transparent;
+    border: none;
+    color: #e5e5ea;
+    padding: 6px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.1s ease;
+  }
+  .preset-item:hover {
+    background: rgba(10, 132, 255, 0.25);
+    color: #ffffff;
+  }
+  .preset-name {
+    font-weight: 500;
+  }
+  .preset-dim {
+    font-size: 10px;
+    color: #8e8e93;
+    font-family: ui-monospace, monospace;
+    margin-left: 8px;
   }
   /* macOS Frame / Sidebar List */
   .graphics-frame {

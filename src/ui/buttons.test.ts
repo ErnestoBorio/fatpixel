@@ -154,8 +154,8 @@ describe('App Graphic actions and mode switching', () => {
 
     expect(wInput.disabled).toBe(false);
     expect(hInput.disabled).toBe(false);
-    expect(wInput.value).toBe('9');
-    expect(hInput.value).toBe('16');
+    expect(wInput.value).toBe('8');
+    expect(hInput.value).toBe('8');
 
     // Resize character width to 16
     wInput.value = '16';
@@ -174,26 +174,26 @@ describe('App Graphic actions and mode switching', () => {
     const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
     expect(statusDim?.textContent).toContain('16 × 12');
 
-    // First Undo restores height to 16 (16 × 16)
+    // First Undo restores height to 8 (16 × 8)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
     flushSync();
     expect(wInput.value).toBe('16');
-    expect(hInput.value).toBe('16');
-    expect(statusDim?.textContent).toContain('16 × 16');
+    expect(hInput.value).toBe('8');
+    expect(statusDim?.textContent).toContain('16 × 8');
 
-    // Second Undo restores width to 9 (9 × 16)
+    // Second Undo restores width to 8 (8 × 8)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
     flushSync();
-    expect(wInput.value).toBe('9');
-    expect(hInput.value).toBe('16');
-    expect(statusDim?.textContent).toContain('9 × 16');
+    expect(wInput.value).toBe('8');
+    expect(hInput.value).toBe('8');
+    expect(statusDim?.textContent).toContain('8 × 8');
 
-    // Redo restores to 16 × 16
+    // Redo restores to 16 × 8
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }));
     flushSync();
     expect(wInput.value).toBe('16');
-    expect(hInput.value).toBe('16');
-    expect(statusDim?.textContent).toContain('16 × 16');
+    expect(hInput.value).toBe('8');
+    expect(statusDim?.textContent).toContain('16 × 8');
 
     // Second Redo restores to 16 × 12
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }));
@@ -281,13 +281,13 @@ describe('App Graphic actions and mode switching', () => {
     const charsetDimInputs = charRow?.querySelectorAll('input.num-input');
     expect(charsetDimInputs?.length).toBe(2);
 
-    // Active charset status bar should show 9x16 dimensions
+    // Active charset status bar should show 8x8 dimensions
     const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
-    expect(statusDim?.textContent).toContain('9 × 16 (1 bpp · 1:1)');
+    expect(statusDim?.textContent).toContain('8 × 8 (1 bpp · 1:1)');
 
-    // Properties badge should show 144x256 sheet
+    // Properties badge should show 128x128 sheet
     const charsetBadge = target.querySelector<HTMLElement>('.charset-info-badge');
-    expect(charsetBadge?.textContent).toContain('256 chars · 16 cols · 144×256 sheet');
+    expect(charsetBadge?.textContent).toContain('256 chars · 16 cols · 128×128 sheet');
   });
 
   it('manages menu bar click-to-open and hover-when-open submenus', async () => {
@@ -732,14 +732,14 @@ describe('App Graphic actions and mode switching', () => {
     // Verify single character preview canvas exists to the left of the 5x5 tiling preview
     const charCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.char-preview-canvas');
     expect(charCanvas).not.toBeNull();
-    expect(charCanvas?.width).toBe(18);
-    expect(charCanvas?.height).toBe(32);
+    expect(charCanvas?.width).toBe(16);
+    expect(charCanvas?.height).toBe(16);
 
-    // Verify canvas exists with 5x5 matrix dimensions (9x16 char at 2x scale: 5 * 9 * 2 = 90, 5 * 16 * 2 = 160)
+    // Verify canvas exists with 5x5 matrix dimensions (8x8 char at 2x scale: 5 * 8 * 2 = 80, 5 * 8 * 2 = 80)
     const tileCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.tile-preview-canvas');
     expect(tileCanvas).not.toBeNull();
-    expect(tileCanvas?.width).toBe(90);
-    expect(tileCanvas?.height).toBe(160);
+    expect(tileCanvas?.width).toBe(80);
+    expect(tileCanvas?.height).toBe(80);
 
     // Single character canvas comes before tiling canvas in DOM order
     expect(charCanvas!.compareDocumentPosition(tileCanvas!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1011,7 +1011,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(charsetItem).toBeDefined();
 
     const subtext = charsetItem?.querySelector('.subtext')?.textContent?.trim();
-    expect(subtext).toContain('9×16');
+    expect(subtext).toContain('8×8');
     expect(subtext).not.toContain('256c');
   });
 
@@ -1742,10 +1742,10 @@ describe('App Graphic actions and mode switching', () => {
     expect(charCanvas).not.toBeNull();
     expect(tileCanvas).not.toBeNull();
     expect(charCanvas!.compareDocumentPosition(tileCanvas!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(charCanvas?.width).toBe(18);
-    expect(charCanvas?.height).toBe(32);
-    expect(tileCanvas?.width).toBe(90);
-    expect(tileCanvas?.height).toBe(160);
+    expect(charCanvas?.width).toBe(16);
+    expect(charCanvas?.height).toBe(16);
+    expect(tileCanvas?.width).toBe(80);
+    expect(tileCanvas?.height).toBe(80);
 
     // 3. Test pasting into char 0 without confirming
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }));
@@ -1831,7 +1831,75 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
     expect(statusDim?.textContent).toContain('32 × 24 chars');
   });
+
+  it('creates charsets from preset dropdown (C64 Lowercase, CP437, Blank) and MenuBar items', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // 1. Open the charset preset menu via dropdown arrow
+    const arrowBtn = target.querySelector<HTMLButtonElement>('.charset-arrow-btn');
+    expect(arrowBtn).not.toBeNull();
+    arrowBtn?.click();
+    flushSync();
+
+    const menu = target.querySelector('.charset-preset-menu');
+    expect(menu).not.toBeNull();
+    const presetItems = target.querySelectorAll<HTMLButtonElement>('.preset-item');
+    expect(presetItems.length).toBe(4);
+
+    // 2. Click C64 Lowercase preset
+    const lowerItem = Array.from(presetItems).find((b) => b.textContent?.includes('Lowercase'));
+    expect(lowerItem).toBeDefined();
+    lowerItem?.click();
+    flushSync();
+
+    // Verify created graphic is 8x8 C64 Lowercase
+    let graphicItems = target.querySelectorAll('.graphic-item');
+    expect(graphicItems.length).toBe(2);
+    expect(graphicItems[1].querySelector('.name')?.textContent).toContain('C64 Lower Charset');
+    expect(graphicItems[1].querySelector('.subtext')?.textContent).toContain('8×8');
+
+    // 3. Open dropdown again and click CP437 preset
+    const arrowBtn2 = target.querySelector<HTMLButtonElement>('.charset-arrow-btn');
+    arrowBtn2?.click();
+    flushSync();
+    const cp437Item = Array.from(target.querySelectorAll<HTMLButtonElement>('.preset-item')).find((b) =>
+      b.textContent?.includes('CP437')
+    );
+    expect(cp437Item).toBeDefined();
+    cp437Item?.click();
+    flushSync();
+
+    // Verify created graphic is 9x16 CP437
+    graphicItems = target.querySelectorAll('.graphic-item');
+    expect(graphicItems.length).toBe(3);
+    expect(graphicItems[2].querySelector('.name')?.textContent).toContain('CP437 Charset');
+    expect(graphicItems[2].querySelector('.subtext')?.textContent).toContain('9×16');
+
+    // 4. Open Graphic menu in MenuBar and click New Charset (Blank)
+    const menuButtons = target.querySelectorAll<HTMLButtonElement>('.menu-bar .menu-btn');
+    const graphicMenuBtn = Array.from(menuButtons).find((b) => b.textContent?.trim() === 'Graphic');
+    expect(graphicMenuBtn).toBeDefined();
+    graphicMenuBtn?.click();
+    flushSync();
+
+    const blankMenuOption = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find((b) =>
+      b.textContent?.includes('New Blank Charset')
+    );
+    expect(blankMenuOption).toBeDefined();
+    blankMenuOption?.click();
+    flushSync();
+
+    // Verify 4th graphic is created
+    graphicItems = target.querySelectorAll('.graphic-item');
+    expect(graphicItems.length).toBe(4);
+    expect(graphicItems[3].querySelector('.subtext')?.textContent).toContain('8×8');
+  });
 });
+
 
 
 

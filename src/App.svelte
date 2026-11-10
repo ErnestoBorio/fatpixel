@@ -28,7 +28,7 @@
   import { loadCsvGraphic } from './model/importCsv';
   import { exportGraphicToCsv } from './model/exportCsv';
   import { exportGraphicBinary } from './model/exportBinary';
-  import { createDefaultCharset } from './model/defaultCharset';
+  import { createDefaultCharset, type CharsetPresetType } from './model/defaultCharset';
   import { isMac, getShortcuts } from './platform';
   import ImportModal from './ui/ImportModal.svelte';
 
@@ -491,10 +491,15 @@
     canvasRef?.fitToWindow();
   }
 
-  function addCharset() {
+  function addCharset(preset: CharsetPresetType = 'c64_upper') {
     pushHistorySnapshot();
-    const name = `charset ${project.graphics.length + 1}`;
-    project.graphics = [...project.graphics, createDefaultCharset(name)];
+    const count = project.graphics.length + 1;
+    let name = `charset ${count}`;
+    if (preset === 'c64_upper') name = `C64 Upper Charset ${count}`;
+    else if (preset === 'c64_lower') name = `C64 Lower Charset ${count}`;
+    else if (preset === 'cp437') name = `CP437 Charset ${count}`;
+    else if (preset === 'blank') name = `charset ${count}`;
+    project.graphics = [...project.graphics, createDefaultCharset(preset, name)];
     activeGraphicIndex = project.graphics.length - 1;
     notifyGraphicChange();
     canvasRef?.fitToWindow();
@@ -504,7 +509,7 @@
     pushHistorySnapshot();
     let charset = project.graphics.find((g) => g.isCharset());
     if (!charset) {
-      charset = createDefaultCharset('charset 1');
+      charset = createDefaultCharset('c64_upper', 'C64 Charset');
       project.graphics = [...project.graphics, charset];
     }
     const name = `screen ${project.graphics.length + 1}`;
