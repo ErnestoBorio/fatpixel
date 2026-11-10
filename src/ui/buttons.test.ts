@@ -1785,9 +1785,9 @@ describe('App Graphic actions and mode switching', () => {
     mount(App, { target });
     flushSync();
 
-    // Click "+ Screen" button in GraphicsPanel
+    // Click "+Screen" button in GraphicsPanel
     const addButtons = target.querySelectorAll<HTMLButtonElement>('.add-btn');
-    const addScreenBtn = Array.from(addButtons).find((b) => b.textContent?.includes('+ Screen'));
+    const addScreenBtn = Array.from(addButtons).find((b) => b.textContent?.includes('+Screen') || b.textContent?.includes('+ Screen'));
     expect(addScreenBtn).toBeDefined();
     addScreenBtn?.click();
     flushSync();

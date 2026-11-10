@@ -273,7 +273,7 @@
               <div class="workflow-card">
                 <h4 class="workflow-title">1. Creating & Ordering Graphics</h4>
                 <ul class="workflow-list">
-                  <li><strong>Add New Graphic:</strong> In the <em>Graphics</em> panel (or via <em>Graphic</em> menu), click <strong>+ Sprite</strong> for individual sprites or <strong>+ Charset</strong> for 256-character tile sets.</li>
+                  <li><strong>Add New Graphic:</strong> In the <em>Graphics</em> panel (or via <em>Graphic</em> menu), click <strong>+Sprite</strong> for individual sprites, <strong>+Charset</strong> for 256-character tile sets, or <strong>+Screen</strong> for character matrix screens.</li>
                   <li><strong>Apply Presets:</strong> Quickly create standard platform configurations (e.g. Commodore 64 Multicolor Sprite 24×21 2:1, Game Boy 8×8, NES, CGA) from the <em>Graphic &gt; Apply System Preset</em> menu.</li>
                   <li><strong>Reordering Graphics:</strong> Drag and drop cards in the Graphics list using the drag handles, or click the ▲ / ▼ buttons on any graphic card to move it up or down.</li>
                   <li><strong>Duplicating & Deleting:</strong> Click the duplicate icon to clone an entire sprite with its pixels, or the trash icon to delete.</li>

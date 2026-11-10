@@ -485,7 +485,7 @@
       </div>
       <div class="add-buttons">
         <button class="add-btn" onclick={() => onAddSprite?.()} title="Add new C64 Sprite (24×21, 1 bpp)">
-          + Sprite
+          +Sprite
         </button>
         <div class="charset-add-group">
           <button
@@ -493,7 +493,7 @@
             onclick={() => onAddCharset?.('c64_upper')}
             title="Add new C64 Charset (8×8, 256 chars)"
           >
-            + Charset
+            +Charset
           </button>
           <button
             class="add-btn charset-arrow-btn {showCharsetMenu ? 'active' : ''}"
@@ -525,7 +525,7 @@
           {/if}
         </div>
         <button class="add-btn" onclick={() => onAddScreen?.()} title="Add new Screen (e.g. 40×25 chars)">
-          + Screen
+          +Screen
         </button>
       </div>
     </div>
@@ -657,6 +657,7 @@
     font-size: 10px;
     font-weight: 500;
     cursor: pointer;
+    white-space: nowrap;
     transition: all 0.12s ease;
   }
   .add-btn:hover {
