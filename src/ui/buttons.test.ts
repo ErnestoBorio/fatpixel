@@ -1898,7 +1898,66 @@ describe('App Graphic actions and mode switching', () => {
     expect(graphicItems.length).toBe(4);
     expect(graphicItems[3].querySelector('.subtext')?.textContent).toContain('8×8');
   });
+
+  it('saves each graphic last used level of zoom and restores it upon selecting that graphic', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // 1. Zoom in on Graphic 0 (zoom buttons in zoom-toolbar)
+    const zoomInBtn = target.querySelector<HTMLButtonElement>('.zoom-toolbar .zoom-btn[title*="Zoom In"]');
+    expect(zoomInBtn).not.toBeNull();
+    zoomInBtn?.click();
+    flushSync();
+    zoomInBtn?.click();
+    flushSync();
+
+    // Check zoom level readout on status bar
+    const zoomStatus = target.querySelector<HTMLElement>('.status-bar .zoom-text');
+    const zoomG0 = zoomStatus?.textContent;
+
+    // 2. Add a second graphic (+Sprite)
+    const addSpriteBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Sprite"]');
+    addSpriteBtn?.click();
+    flushSync();
+
+    // Verify Graphic 1 is now active
+    const graphicItems = target.querySelectorAll('.graphic-item');
+    expect(graphicItems.length).toBe(2);
+
+    // Zoom out on Graphic 1 to a different level
+    const zoomOutBtn = target.querySelector<HTMLButtonElement>('.zoom-toolbar .zoom-btn[title*="Zoom Out"]');
+    expect(zoomOutBtn).not.toBeNull();
+    zoomOutBtn?.click();
+    flushSync();
+    zoomOutBtn?.click();
+    flushSync();
+    zoomOutBtn?.click();
+    flushSync();
+
+    const zoomG1 = zoomStatus?.textContent;
+    expect(zoomG1).not.toBe(zoomG0);
+
+    // 3. Select Graphic 0 again
+    const selectG0Btn = graphicItems[0].querySelector<HTMLButtonElement>('.select-btn');
+    selectG0Btn?.click();
+    flushSync();
+
+    // Verify zoom level was restored to Graphic 0's zoom
+    expect(zoomStatus?.textContent).toBe(zoomG0);
+
+    // 4. Select Graphic 1 again
+    const selectG1Btn = graphicItems[1].querySelector<HTMLButtonElement>('.select-btn');
+    selectG1Btn?.click();
+    flushSync();
+
+    // Verify zoom level was restored to Graphic 1's zoom
+    expect(zoomStatus?.textContent).toBe(zoomG1);
+  });
 });
+
 
 
 

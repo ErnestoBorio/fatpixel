@@ -1670,6 +1670,7 @@
     charCanvasElem;
     tileCanvasElem;
     showFloatingPanel;
+    zoomIndex;
     recalculateOffsets();
     redraw();
   });

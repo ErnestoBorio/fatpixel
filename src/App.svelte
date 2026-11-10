@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { Project } from './model/project';
   import { Graphic } from './model/graphic';
   import { History, type ProjectSnapshot, cloneProjectSnapshot } from './model/history';
@@ -79,11 +79,44 @@
   let primary = $state(initialSettings.primary ?? defaultPri);
   let secondary = $state(initialSettings.secondary ?? defaultSec);
   let showGrid = $state(initialSettings.showGrid ?? true);
-  let zoomIndex = $state(initialSettings.zoomIndex ?? 7);
+  let zoomIndex = $state(
+    initialProject.graphics[
+      Math.min(
+        Math.max(0, initialSettings.activeGraphicIndex ?? 0),
+        Math.max(0, initialProject.graphics.length - 1)
+      )
+    ]?.zoomIndex ??
+    initialSettings.zoomIndex ??
+    7
+  );
   let isDirty = $state(false);
   let savedLocally = $state(true);
   let hoverPt = $state<Point | null>(null);
   let clipboardHasItem = $state(false);
+
+  let lastActiveGraphic: Graphic | null = null;
+
+  // Restore saved zoom level when selecting / switching to a different graphic
+  $effect(() => {
+    const current = activeGraphic;
+    if (current && current !== lastActiveGraphic) {
+      lastActiveGraphic = current;
+      if (current.zoomIndex !== undefined) {
+        zoomIndex = current.zoomIndex;
+      } else {
+        current.zoomIndex = untrack(() => zoomIndex);
+      }
+    }
+  });
+
+  // Save each graphic's last used zoom level whenever zoomIndex changes
+  $effect(() => {
+    const currentZoom = zoomIndex;
+    const current = untrack(() => activeGraphic);
+    if (current) {
+      current.zoomIndex = currentZoom;
+    }
+  });
   let hasSavedFile = $state(
     initialSettings.hasSavedFile ?? (Boolean(initialProject.name) && initialProject.name !== 'Untitled')
   );
@@ -535,7 +568,6 @@
     ];
     activeGraphicIndex = idx + 1;
     notifyGraphicChange();
-    canvasRef?.fitToWindow();
   }
 
   function deleteGraphic(idx: number) {
@@ -546,7 +578,9 @@
       activeGraphicIndex = project.graphics.length - 1;
     }
     notifyGraphicChange();
-    canvasRef?.fitToWindow();
+    if (activeGraphic?.zoomIndex === undefined) {
+      canvasRef?.fitToWindow();
+    }
   }
 
   function reorderGraphics(fromIdx: number, toIdx: number) {

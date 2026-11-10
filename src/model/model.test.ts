@@ -158,6 +158,20 @@ describe('Project Serialization', () => {
     expect(g.sheetWidth()).toBe(128);
     expect(g.sheetHeight()).toBe(128);
   });
+
+  it('clones and serializes zoomIndex properly on Graphic', () => {
+    const g = Graphic.newSprite('spr', 24, 21);
+    g.zoomIndex = 9;
+
+    const cloned = g.clone();
+    expect(cloned.zoomIndex).toBe(9);
+
+    const json = g.toJson();
+    expect(json.zoom_index).toBe(9);
+
+    const fromJson = Graphic.fromJson(json);
+    expect(fromJson.zoomIndex).toBe(9);
+  });
 });
 
 describe('History Stack', () => {

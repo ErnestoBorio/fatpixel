@@ -84,6 +84,7 @@ export interface GraphicJson {
   pixels: string | string[] | number[];
   screen_chars?: number[];
   screen_colors?: number[];
+  zoom_index?: number;
 }
 
 export class Graphic {
@@ -99,6 +100,7 @@ export class Graphic {
   pixels: Uint8Array;
   screenChars?: Uint16Array;
   screenColors?: Uint8Array;
+  zoomIndex?: number;
 
   constructor(
     name: string,
@@ -873,8 +875,9 @@ export class Graphic {
   }
 
   clone(): Graphic {
+    let copy: Graphic;
     if (this.kind.kind === 'screen') {
-      return new Graphic(
+      copy = new Graphic(
         this.name,
         { ...this.kind },
         this.width,
@@ -888,19 +891,22 @@ export class Graphic {
         this.screenChars ? new Uint16Array(this.screenChars) : undefined,
         this.screenColors ? new Uint8Array(this.screenColors) : undefined
       );
+    } else {
+      copy = new Graphic(
+        this.name,
+        this.kind.kind === 'charset' ? { ...this.kind } : { kind: 'sprite' },
+        this.width,
+        this.height,
+        this.depth,
+        this.pixelMode,
+        { ...this.palette },
+        [...this.slots],
+        this.transparentSlot,
+        this.clonePixels()
+      );
     }
-    return new Graphic(
-      this.name,
-      this.kind.kind === 'charset' ? { ...this.kind } : { kind: 'sprite' },
-      this.width,
-      this.height,
-      this.depth,
-      this.pixelMode,
-      { ...this.palette },
-      [...this.slots],
-      this.transparentSlot,
-      this.clonePixels()
-    );
+    copy.zoomIndex = this.zoomIndex;
+    return copy;
   }
 
   toJson(): GraphicJson {
@@ -957,6 +963,10 @@ export class Graphic {
           .map((p) => p.toString(16))
           .join('');
       }
+    }
+
+    if (this.zoomIndex !== undefined) {
+      base.zoom_index = this.zoomIndex;
     }
 
     return base;
@@ -1079,6 +1089,10 @@ export class Graphic {
           graphic.pixels[i] = numArr[i];
         }
       }
+    }
+
+    if (json.zoom_index !== undefined) {
+      graphic.zoomIndex = json.zoom_index;
     }
 
     return graphic;
