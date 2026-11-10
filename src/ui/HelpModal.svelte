@@ -30,7 +30,9 @@
       title: 'Tools & Drawing',
       items: [
         { key: 'M', desc: 'Select tool (drag to select a rectangular area)' },
-        { key: 'B', desc: 'Pencil / Brush tool' },
+        { key: 'B', desc: 'Pencil / Brush tool (Char & Color in Screens)' },
+        { key: 'T', desc: 'Character tool in Screens' },
+        { key: 'K', desc: 'Cell Color tool in Screens' },
         { key: 'L', desc: 'Line tool' },
         { key: 'R', desc: 'Rectangle tool' },
         { key: 'C', desc: 'Ellipse / Circle tool' },

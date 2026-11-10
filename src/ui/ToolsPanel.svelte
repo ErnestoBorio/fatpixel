@@ -34,8 +34,8 @@
 
   let availableTools = $derived(
     isScreen
-      ? TOOLS.filter((t) => ['char', 'cellColor', 'select', 'fill', 'eyedropper', 'pan'].includes(t.id))
-      : TOOLS.filter((t) => t.id !== 'char' && t.id !== 'cellColor')
+      ? TOOLS.filter((t) => ['char', 'charColor', 'cellColor', 'select', 'fill', 'eyedropper', 'pan'].includes(t.id))
+      : TOOLS.filter((t) => t.id !== 'char' && t.id !== 'charColor' && t.id !== 'cellColor')
   );
 
   let activeToolDef = $derived(availableTools.find((t) => t.id === tool));
@@ -56,6 +56,8 @@
             <svg class="tool-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 1.5l3 3L4.5 14.5H1.5v-3L11.5 1.5z"/></svg>
           {:else if t.id === 'char'}
             <svg class="tool-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13.5L8 2.5l4.5 11M5 10h6"/></svg>
+          {:else if t.id === 'charColor'}
+            <svg class="tool-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5L7 2.5l4.5 11M4 10h6"/><rect x="10.5" y="9.5" width="4.5" height="4.5" rx="1" fill="currentColor"/></svg>
           {:else if t.id === 'cellColor'}
             <svg class="tool-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 8h12M8 2v12"/></svg>
           {:else if t.id === 'line'}

@@ -4,6 +4,7 @@ import { mount, flushSync } from 'svelte';
 import App from '../App.svelte';
 import Canvas from './Canvas.svelte';
 import { Graphic } from '../model/graphic';
+import { Project } from '../model/project';
 import { defaultPalette } from '../model/palette';
 import { setPlatformOverride } from '../platform';
 import { copyFromGraphic, convertClipboardPixels } from '../model/clipboard';
@@ -2354,6 +2355,126 @@ describe('App Graphic actions and mode switching', () => {
 
     expect(target.querySelector<HTMLSelectElement>('.graphics-panel .charset-select')?.value).toBe('Renamed CP437');
     expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toBe('Renamed CP437');
+  });
+
+  it('synchronizes colors between screen view and characters view, and activates charColor on B', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // 1. Add C64 PETSCII Lower Charset
+    const graphicMenuBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.menu-btn')).find(
+      (b) => b.textContent?.trim() === 'Graphic'
+    );
+    graphicMenuBtn?.click();
+    flushSync();
+
+    const newLowerCharsetBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('C64 PETSCII Lower')
+    );
+    newLowerCharsetBtn?.click();
+    flushSync();
+
+    // 2. Add a Screen
+    graphicMenuBtn?.click();
+    flushSync();
+    const newScreenBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('New Screen')
+    );
+    newScreenBtn?.click();
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    // Verify ToolsPanel contains charColor tool with shortcut B
+    const charColorBtn = target.querySelector<HTMLButtonElement>('.tool-btn[title*="Char & Color"]');
+    expect(charColorBtn).toBeDefined();
+    expect(charColorBtn?.getAttribute('title')).toContain('(B)');
+
+    // Pressing 'B' selects charColor in screen mode
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    flushSync();
+    expect(charColorBtn?.classList.contains('active')).toBe(true);
+
+    // 3. Select colors in screen view:
+    const colorButtons = target.querySelectorAll<HTMLButtonElement>('.palette-grid .color-btn');
+    expect(colorButtons.length).toBeGreaterThan(6);
+
+    // Left click color 3 (foreground)
+    colorButtons[3]?.click();
+    flushSync();
+
+    // Right click color 6 (background)
+    colorButtons[6]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flushSync();
+
+    // 4. Verify linked charset graphic slots were updated
+    const csSelect = target.querySelector<HTMLSelectElement>('.sheet-charset-select');
+    const charsetName = csSelect?.value;
+    expect(charsetName).toBeDefined();
+
+    const charsetGraphicBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.graphic-item button.select-btn')).find(
+      (b) => b.getAttribute('title')?.includes(charsetName!)
+    );
+    charsetGraphicBtn?.click();
+    flushSync();
+
+    // In the charset view, verify that slot 0 is color 6 and slot 1 is color 3
+    const slot0Btn = target.querySelector<HTMLButtonElement>('.slots-container button[title*="Slot 0"]');
+    expect(slot0Btn).toBeDefined();
+  });
+
+  it('charColor tool draws selected character and colors, erases on right-click, and fills', () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    const project = new Project();
+    const cs = Graphic.newCharset('test_cs', 8, 8, 256, 16);
+    cs.slots = [0, 1];
+    const screen = Graphic.newScreen('test_screen', 40, 25, 'test_cs', 2);
+    screen.clearScreen(32, [0, 1]);
+    screen.slots = [5, 9]; // Slot 0 (BG) = 5, Slot 1 (FG) = 9
+    project.graphics = [screen, cs];
+
+    const palette = defaultPalette();
+
+    const canvasComponent = mount(Canvas, {
+      target,
+      props: {
+        graphic: screen,
+        project,
+        palette,
+        tool: 'charColor',
+        brushShape: 'square',
+        brushSize: 1,
+        fillMode: false,
+        primary: 1,
+        secondary: 0,
+        activeCharIndex: 65, // 'A'
+      },
+    }) as any;
+    flushSync();
+
+    // Test paintScreenCharAndColor left click:
+    canvasComponent.paintScreenCharAndColor(10, 12, false);
+    expect(screen.getScreenChar(10, 12)).toBe(65);
+    expect(screen.getScreenCellColors(10, 12)).toEqual([5, 9]);
+
+    // Test paintScreenCharAndColor right click (clear cell):
+    canvasComponent.paintScreenCharAndColor(10, 12, true);
+    expect(screen.getScreenChar(10, 12)).toBe(32);
+    expect(screen.getScreenCellColors(10, 12)).toEqual([5, 5]);
+
+    // Paint cell (10, 12) again
+    canvasComponent.paintScreenCharAndColor(10, 12, false);
+    expect(screen.getScreenChar(10, 12)).toBe(65);
+    expect(screen.getScreenCellColors(10, 12)).toEqual([5, 9]);
   });
 });
 

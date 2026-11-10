@@ -2,6 +2,7 @@ export type ToolType =
   | 'select'
   | 'pencil'
   | 'char'
+  | 'charColor'
   | 'cellColor'
   | 'line'
   | 'rectangle'
@@ -22,6 +23,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'select', label: 'Select', shortcut: 'M', usesBrush: false, usesFillOption: false },
   { id: 'pencil', label: 'Pencil', shortcut: 'B', usesBrush: true, usesFillOption: false },
   { id: 'char', label: 'Character', shortcut: 'T', usesBrush: false, usesFillOption: false },
+  { id: 'charColor', label: 'Char & Color', shortcut: 'B', usesBrush: false, usesFillOption: false },
   { id: 'cellColor', label: 'Cell Color', shortcut: 'K', usesBrush: false, usesFillOption: false },
   { id: 'line', label: 'Line', shortcut: 'L', usesBrush: false, usesFillOption: false },
   { id: 'rectangle', label: 'Rectangle', shortcut: 'R', usesBrush: false, usesFillOption: true },

@@ -94,6 +94,7 @@
   let panStartOffsetY = 0;
 
   let isPainting = $state(false);
+  let isRightButton = false;
   let paintSlot = 0;
   let paintValue = 0;
   let lastPaintPt: Point | null = null;
@@ -845,7 +846,9 @@
     ctx.fillStyle = '#262833';
     ctx.fillRect(0, 0, totalW, totalH);
 
-    const bgRgb = slotColor(cs, palette, 0);
+    const bgRgb = isScreen
+      ? (isDirect ? (palette.colors[secondary % palette.colors.length] ?? palette.colors[0]) : slotColor(graphic, palette, 0))
+      : slotColor(cs, palette, 0);
 
     for (let c = 0; c < charCount; c++) {
       const col = c % sheetCols;
@@ -862,7 +865,17 @@
         for (let lx = 0; lx < charWidth; lx++) {
           const val = cs.getCharPixel(c, lx, ly);
           if (val === null || val === 0 || cs.transparentSlot === val) continue;
-          const colRgb = slotColor(cs, palette, val);
+          let colRgb: { r: number; g: number; b: number };
+          if (isScreen) {
+            if (val === 1) {
+              const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
+              colRgb = isDirect ? (palette.colors[primary % palette.colors.length] ?? palette.colors[1]) : slotColor(graphic, palette, fgSlot);
+            } else {
+              colRgb = slotColor(graphic, palette, val);
+            }
+          } else {
+            colRgb = slotColor(cs, palette, val);
+          }
           ctx.fillStyle = `rgb(${colRgb.r},${colRgb.g},${colRgb.b})`;
           ctx.fillRect(cx + lx * pixelW, cy + ly * pixelH, pixelW, pixelH);
         }
@@ -921,7 +934,9 @@
     const aspect = isWide ? 2 : 1;
     const tileScale = 2;
 
-    const bg = slotColor(cs, palette, 0);
+    const bg = isScreen
+      ? (isDirect ? (palette.colors[secondary % palette.colors.length] ?? palette.colors[0]) : slotColor(graphic, palette, 0))
+      : slotColor(cs, palette, 0);
 
     // Cache current character's pixels
     const charPixels = new Array(charWidth * charHeight);
@@ -960,7 +975,17 @@
           for (let lx = 0; lx < charWidth; lx++) {
             const val = charPixels[ly * charWidth + lx];
             if (val === null || val === 0 || cs.transparentSlot === val) continue;
-            const col = slotColor(cs, palette, val);
+            let col: { r: number; g: number; b: number };
+            if (isScreen) {
+              if (val === 1) {
+                const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
+                col = isDirect ? (palette.colors[primary % palette.colors.length] ?? palette.colors[1]) : slotColor(graphic, palette, fgSlot);
+              } else {
+                col = slotColor(graphic, palette, val);
+              }
+            } else {
+              col = slotColor(cs, palette, val);
+            }
             charCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             charCtx.fillRect(
               lx * aspect * tileScale,
@@ -1002,7 +1027,17 @@
               for (let lx = 0; lx < charWidth; lx++) {
                 const val = charPixels[ly * charWidth + lx];
                 if (val === null || val === 0 || cs.transparentSlot === val) continue;
-                const col = slotColor(cs, palette, val);
+                let col: { r: number; g: number; b: number };
+                if (isScreen) {
+                  if (val === 1) {
+                    const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
+                    col = isDirect ? (palette.colors[primary % palette.colors.length] ?? palette.colors[1]) : slotColor(graphic, palette, fgSlot);
+                  } else {
+                    col = slotColor(graphic, palette, val);
+                  }
+                } else {
+                  col = slotColor(cs, palette, val);
+                }
                 ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
                 ctx.fillRect(
                   originX + lx * aspect * tileScale,
@@ -1159,7 +1194,42 @@
     }
   }
 
+  export function paintScreenCharAndColor(col: number, row: number, isRight: boolean) {
+    if (!isScreen) return;
+    const cols = screenInfo?.columns ?? 40;
+    const rows = screenInfo?.rows ?? 25;
+    if (col < 0 || col >= cols || row < 0 || row >= rows) return;
+
+    if (isRight) {
+      // Right-click: clear cell (char 32 space, slot 0 background color)
+      const bgIdx = isDirect ? secondary : (graphic.slots[0] ?? 0);
+      graphic.setScreenChar(col, row, 32);
+      const eraseColors = Array.from({ length: graphic.depth }, () => bgIdx);
+      graphic.setScreenCellColors(col, row, eraseColors);
+    } else {
+      // Left-click: draw activeCharIndex AND set selected colors
+      graphic.setScreenChar(col, row, activeCharIndex);
+
+      const cellColors: number[] = [];
+      const bgIdx = isDirect ? secondary : (graphic.slots[0] ?? 0);
+      const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
+      const fgIdx = isDirect ? primary : (graphic.slots[fgSlot] ?? graphic.slots[1] ?? 1);
+
+      for (let s = 0; s < graphic.depth; s++) {
+        if (s === 0) {
+          cellColors.push(bgIdx);
+        } else if (s === fgSlot) {
+          cellColors.push(fgIdx);
+        } else {
+          cellColors.push(isDirect ? s : (graphic.slots[s] ?? s));
+        }
+      }
+      graphic.setScreenCellColors(col, row, cellColors);
+    }
+  }
+
   function handleMouseDown(e: MouseEvent) {
+    isRightButton = e.button === 2;
     const rect = canvasElem.getBoundingClientRect();
     const pt = screenToPixel(e.clientX - rect.left, e.clientY - rect.top);
     if (!inDrawBounds(pt.x, pt.y)) {
@@ -1234,6 +1304,13 @@
           secondary = 0;
           onColorChange?.();
         }
+        if (linkedCharset) {
+          linkedCharset.slots[0] = isDirect ? secondary : (graphic.slots[0] ?? 0);
+          const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
+          linkedCharset.slots[1] = isDirect ? primary : (graphic.slots[fgSlot] ?? linkedCharset.slots[1] ?? 1);
+          linkedCharset.slots = [...linkedCharset.slots];
+        }
+        redraw();
         return;
       }
 
@@ -1242,6 +1319,16 @@
         isPainting = true;
         lastPaintPt = pt;
         graphic.setScreenChar(pt.x, pt.y, activeCharIndex);
+        onPixelChange?.();
+        redraw();
+        return;
+      }
+
+      if (effectiveTool === 'charColor') {
+        pushHistory();
+        isPainting = true;
+        lastPaintPt = pt;
+        paintScreenCharAndColor(pt.x, pt.y, isRightButton);
         onPixelChange?.();
         redraw();
         return;
@@ -1266,6 +1353,7 @@
         const cols = screenInfo?.columns ?? 40;
         const rows = screenInfo?.rows ?? 25;
         const isFillingChar = tool === 'char';
+        const isFillingCharColor = tool === 'charColor';
         const isRight = e.button === 2;
         const { slot, color: fillColor } = getScreenPaintSlotAndColor(isRight);
         const targetChar = graphic.getScreenChar(pt.x, pt.y);
@@ -1277,7 +1365,9 @@
 
         while (queue.length > 0) {
           const cur = queue.pop()!;
-          if (isFillingChar) {
+          if (isFillingCharColor) {
+            paintScreenCharAndColor(cur.x, cur.y, isRight);
+          } else if (isFillingChar) {
             graphic.setScreenChar(cur.x, cur.y, activeCharIndex);
           } else {
             graphic.setScreenCellColor(cur.x, cur.y, slot, fillColor);
@@ -1292,7 +1382,7 @@
             if (n.x >= 0 && n.x < cols && n.y >= 0 && n.y < rows) {
               const idx = n.y * cols + n.x;
               if (!visited[idx]) {
-                const match = isFillingChar
+                const match = isFillingCharColor || isFillingChar
                   ? graphic.getScreenChar(n.x, n.y) === targetChar
                   : graphic.getScreenCellColor(n.x, n.y, slot) === targetColor;
                 if (match) {
@@ -1442,11 +1532,39 @@
     if (isPainting && isScreen) {
       if (inDrawBounds(pt.x, pt.y)) {
         if (effectiveTool === 'char') {
-          graphic.setScreenChar(pt.x, pt.y, activeCharIndex);
+          if (lastPaintPt) {
+            const line = linePoints(lastPaintPt.x, lastPaintPt.y, pt.x, pt.y);
+            for (const p of line) {
+              graphic.setScreenChar(p.x, p.y, activeCharIndex);
+            }
+          } else {
+            graphic.setScreenChar(pt.x, pt.y, activeCharIndex);
+          }
+          lastPaintPt = pt;
+          onPixelChange?.();
+          redraw();
+        } else if (effectiveTool === 'charColor') {
+          if (lastPaintPt) {
+            const line = linePoints(lastPaintPt.x, lastPaintPt.y, pt.x, pt.y);
+            for (const p of line) {
+              paintScreenCharAndColor(p.x, p.y, isRightButton);
+            }
+          } else {
+            paintScreenCharAndColor(pt.x, pt.y, isRightButton);
+          }
+          lastPaintPt = pt;
           onPixelChange?.();
           redraw();
         } else if (effectiveTool === 'cellColor') {
-          graphic.setScreenCellColor(pt.x, pt.y, paintSlot, paintValue);
+          if (lastPaintPt) {
+            const line = linePoints(lastPaintPt.x, lastPaintPt.y, pt.x, pt.y);
+            for (const p of line) {
+              graphic.setScreenCellColor(p.x, p.y, paintSlot, paintValue);
+            }
+          } else {
+            graphic.setScreenCellColor(pt.x, pt.y, paintSlot, paintValue);
+          }
+          lastPaintPt = pt;
           onPixelChange?.();
           redraw();
         }
@@ -1473,6 +1591,7 @@
   }
 
   function handleMouseUp() {
+    isRightButton = false;
     if (isPanning) {
       isPanning = false;
     }
