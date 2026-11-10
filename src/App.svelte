@@ -1088,6 +1088,7 @@
         {showGrid}
         onSnapshot={pushHistorySnapshot}
         onPixelChange={markDirty}
+        onColorChange={notifyGraphicChange}
         onStrokeEnd={() => {
           stateVersion++;
           saveNow();

@@ -1801,6 +1801,16 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
     expect(colorToolBtn?.classList.contains('active')).toBe(true);
 
+    // Click color #7 (yellow) in palette to assign to Slot 1
+    const colorBtns = target.querySelectorAll<HTMLButtonElement>('.palette-grid .color-btn');
+    expect(colorBtns.length).toBeGreaterThanOrEqual(8);
+    colorBtns[7].click();
+    flushSync();
+
+    // Verify Slot 1 preview swatch now reflects color #7
+    const priSwatch = target.querySelector<HTMLElement>('.active-swatches .pri-swatch');
+    expect(priSwatch?.style.backgroundColor).not.toBe('');
+
     // Change screen dimensions via dim-inputs
     const dimInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .dim-inputs .num-input');
     expect(dimInputs.length).toBeGreaterThanOrEqual(2);

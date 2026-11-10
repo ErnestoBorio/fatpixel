@@ -37,6 +37,7 @@
     showGrid = true,
     onSnapshot,
     onPixelChange,
+    onColorChange,
     onStrokeEnd,
     onHoverChange,
     onClear,
@@ -58,6 +59,7 @@
     showGrid?: boolean;
     onSnapshot?: () => void;
     onPixelChange?: () => void;
+    onColorChange?: () => void;
     onStrokeEnd?: () => void;
     onHoverChange?: (hover: { x: number; y: number } | null) => void;
     onClear?: () => void;
@@ -90,6 +92,7 @@
   let panStartOffsetY = 0;
 
   let isPainting = $state(false);
+  let paintSlot = 0;
   let paintValue = 0;
   let lastPaintPt: Point | null = null;
   let dragShapeStart: Point | null = null;
@@ -1085,6 +1088,24 @@
     onSnapshot?.();
   }
 
+  function getScreenPaintSlotAndColor(isRight: boolean): { slot: number; color: number } {
+    if (isDirect) {
+      if (isRight) {
+        return { slot: 0, color: secondary };
+      } else {
+        const slot = graphic.depth === 2 ? 1 : (primary < graphic.depth ? primary : 1);
+        return { slot, color: primary };
+      }
+    } else {
+      if (isRight) {
+        return { slot: 0, color: graphic.slots[0] ?? 0 };
+      } else {
+        const slot = primary < graphic.depth ? primary : 1;
+        return { slot, color: graphic.slots[slot] ?? slot };
+      }
+    }
+  }
+
   function handleMouseDown(e: MouseEvent) {
     const rect = canvasElem.getBoundingClientRect();
     const pt = screenToPixel(e.clientX - rect.left, e.clientY - rect.top);
@@ -1141,8 +1162,25 @@
       if (effectiveTool === 'eyedropper') {
         const charCode = graphic.getScreenChar(pt.x, pt.y);
         activeCharIndex = charCode;
-        primary = graphic.getScreenCellColor(pt.x, pt.y, 1);
-        secondary = graphic.getScreenCellColor(pt.x, pt.y, 0);
+        if (isDirect) {
+          if (e.button === 2) {
+            secondary = graphic.getScreenCellColor(pt.x, pt.y, 0);
+          } else {
+            primary = graphic.getScreenCellColor(pt.x, pt.y, 1);
+          }
+        } else {
+          if (e.button === 2) {
+            graphic.slots[0] = graphic.getScreenCellColor(pt.x, pt.y, 0);
+          } else {
+            for (let s = 0; s < graphic.depth; s++) {
+              graphic.slots[s] = graphic.getScreenCellColor(pt.x, pt.y, s);
+            }
+          }
+          graphic.slots = [...graphic.slots];
+          primary = graphic.depth === 2 ? 1 : (primary < graphic.depth ? primary : 1);
+          secondary = 0;
+          onColorChange?.();
+        }
         return;
       }
 
@@ -1161,9 +1199,10 @@
         isPainting = true;
         lastPaintPt = pt;
         const isRight = e.button === 2;
-        paintValue = isRight ? secondary : primary;
-        const slot = isRight ? 0 : 1;
-        graphic.setScreenCellColor(pt.x, pt.y, slot, paintValue);
+        const { slot, color } = getScreenPaintSlotAndColor(isRight);
+        paintSlot = slot;
+        paintValue = color;
+        graphic.setScreenCellColor(pt.x, pt.y, paintSlot, paintValue);
         onPixelChange?.();
         redraw();
         return;
@@ -1175,8 +1214,7 @@
         const rows = screenInfo?.rows ?? 25;
         const isFillingChar = tool === 'char';
         const isRight = e.button === 2;
-        const slot = isRight ? 0 : 1;
-        const fillColor = isRight ? secondary : primary;
+        const { slot, color: fillColor } = getScreenPaintSlotAndColor(isRight);
         const targetChar = graphic.getScreenChar(pt.x, pt.y);
         const targetColor = graphic.getScreenCellColor(pt.x, pt.y, slot);
 
@@ -1355,8 +1393,7 @@
           onPixelChange?.();
           redraw();
         } else if (effectiveTool === 'cellColor') {
-          const slot = paintValue === secondary ? 0 : 1;
-          graphic.setScreenCellColor(pt.x, pt.y, slot, paintValue);
+          graphic.setScreenCellColor(pt.x, pt.y, paintSlot, paintValue);
           onPixelChange?.();
           redraw();
         }
