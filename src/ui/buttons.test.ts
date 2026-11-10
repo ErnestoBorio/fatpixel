@@ -1957,7 +1957,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(zoomStatus?.textContent).toBe(zoomG1);
   });
 
-  it('swaps characters in the char sheet view when right-clicking a character', async () => {
+  it('swaps characters in the char sheet view when right-clicking a character without changing selection', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
 
@@ -1997,7 +1997,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(sheetCanvas).not.toBeNull();
 
     // Right-click char 1 (col 1, row 0 -> clientX = 23, clientY = 6, button: 2)
-    // Previously active char was 0
+    // Active char was 0
     sheetCanvas?.dispatchEvent(
       new MouseEvent('mousedown', {
         clientX: 23,
@@ -2019,10 +2019,10 @@ describe('App Graphic actions and mode switching', () => {
     expect(pixelChangeCount).toBe(1);
     expect(strokeEndCount).toBe(1);
 
-    // Right-clicking the now-active char 1 is a no-op
+    // Right-clicking the still-active char 0 is a no-op
     sheetCanvas?.dispatchEvent(
       new MouseEvent('mousedown', {
-        clientX: 23,
+        clientX: 6,
         clientY: 6,
         button: 2,
         bubbles: true,
@@ -2043,13 +2043,13 @@ describe('App Graphic actions and mode switching', () => {
     );
     flushSync();
 
-    // Char 1 and char 2 swapped places: char 2 now has the pixel from char 1
-    expect(charset.getCharPixel(2, 1, 1)).toBe(1);
-    expect(charset.getCharPixel(1, 1, 1)).toBe(0);
+    // Char 0 and char 2 swapped places: char 2 now has the pixel from char 0
+    expect(charset.getCharPixel(2, 3, 3)).toBe(1);
+    expect(charset.getCharPixel(0, 3, 3)).toBe(0);
     expect(snapshotCount).toBe(2);
   });
 
-  it('swaps characters via right-click in App and supports undo', async () => {
+  it('swaps characters via right-click in App without changing selection, and only changes selection on left-click', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
 
@@ -2087,8 +2087,57 @@ describe('App Graphic actions and mode switching', () => {
     );
     flushSync();
 
-    // Active character should now be #5
+    // Selection should NOT change on right-click swap! Char #0 remains selected.
+    expect(target.querySelector('.char-title')?.textContent).toContain('Char #0');
+
+    // Left-click char 5 selects char 5
+    sheetCanvas?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        clientX: 91,
+        clientY: 6,
+        button: 0,
+        bubbles: true,
+      })
+    );
+    flushSync();
+
+    // Now active character is #5
     expect(target.querySelector('.char-title')?.textContent).toContain('Char #5');
+  });
+
+  it('reduces characters per row in char sheet preview when chars do not fit in panel (e.g. CP437 9x16)', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Open preset dropdown and click CP437
+    const arrowBtn = target.querySelector<HTMLButtonElement>('.charset-arrow-btn');
+    arrowBtn?.click();
+    flushSync();
+
+    const cp437Item = Array.from(target.querySelectorAll<HTMLButtonElement>('.preset-item')).find((b) =>
+      b.textContent?.includes('CP437')
+    );
+    expect(cp437Item).toBeDefined();
+    cp437Item?.click();
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    const sheetCanvas = target.querySelector<HTMLCanvasElement>('.sheet-canvas-wrapper canvas');
+    expect(sheetCanvas).not.toBeNull();
+
+    // For CP437 (9x16):
+    // 16 columns would be 16 * (18 + 1) + 1 = 305px, which exceeds panel available width (273px).
+    // The sheet preview reduces columns to 14 (not a power of 2): 14 * 19 + 1 = 267px <= 273px.
+    expect(sheetCanvas!.width).toBeLessThanOrEqual(273);
+    expect(sheetCanvas!.width).toBe(267);
   });
 });
 

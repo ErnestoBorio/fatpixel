@@ -70,6 +70,8 @@
   let canvasElem: HTMLCanvasElement;
   let containerElem: HTMLDivElement;
   let sheetCanvasElem: HTMLCanvasElement | null = $state(null);
+  let sheetWrapperElem: HTMLDivElement | null = $state(null);
+  let sheetWrapperWidth = $state(0);
   let charCanvasElem: HTMLCanvasElement | null = $state(null);
   let tileCanvasElem: HTMLCanvasElement | null = $state(null);
   let preview1xCanvasElem: HTMLCanvasElement | null = $state(null);
@@ -204,6 +206,28 @@
   );
   let effectiveCharsetInfo = $derived(activeCharsetGraphic?.charsetInfo() ?? null);
   let charsetInfo = $derived(effectiveCharsetInfo);
+
+  let sheetCols = $derived.by(() => {
+    if (!charsetInfo) return 16;
+    const { charWidth, columns } = charsetInfo;
+    const wide = isWide;
+    const scale = 2;
+    const pixelW = wide ? scale * 2 : scale;
+    const cellW = charWidth * pixelW;
+    const gap = 1;
+
+    const targetCols = wide ? 8 : (columns || 16);
+    const wrapperW = sheetWrapperWidth > 0 ? sheetWrapperWidth : (sheetWrapperElem?.clientWidth ?? 0);
+    const availableWidth = wrapperW > 40 ? wrapperW - 20 : 273;
+
+    const targetWidth = targetCols * (cellW + gap) + gap;
+    if (targetWidth <= availableWidth) {
+      return targetCols;
+    }
+
+    const fittingCols = Math.floor((availableWidth - gap) / (cellW + gap));
+    return Math.max(1, Math.min(targetCols, fittingCols));
+  });
 
   let cellCharWidth = $derived(effectiveCharsetInfo?.charWidth ?? (linkedCharset?.width ?? 8));
   let cellCharHeight = $derived(effectiveCharsetInfo?.charHeight ?? (linkedCharset?.height ?? 8));
@@ -788,9 +812,8 @@
     const cs = activeCharsetGraphic;
     if (!sheetCanvasElem || !cs || !charsetInfo) return;
 
-    const { charWidth, charHeight, charCount, columns } = charsetInfo;
+    const { charWidth, charHeight, charCount } = charsetInfo;
     const wide = isWide;
-    const sheetCols = wide ? 8 : columns;
     const rows = Math.ceil(charCount / sheetCols);
     const scale = 2; // 2x scale for clear display
     const pixelW = wide ? scale * 2 : scale;
@@ -1485,9 +1508,8 @@
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
-    const { charWidth, charHeight, columns, charCount } = charsetInfo;
+    const { charWidth, charHeight, charCount } = charsetInfo;
     const wide = isWide;
-    const sheetCols = wide ? 8 : columns;
     const scale = 2;
     const pixelW = wide ? scale * 2 : scale;
     const cellW = charWidth * pixelW;
@@ -1505,7 +1527,6 @@
             if (floatingPaste) cancelFloatingPaste();
             pushHistory();
             const swapped = activeCharsetGraphic.swapChars(activeCharIndex, idx);
-            activeCharIndex = idx;
             if (swapped) {
               onPixelChange?.();
               onStrokeEnd?.();
@@ -1530,9 +1551,8 @@
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
-    const { charWidth, charHeight, columns, charCount } = charsetInfo;
+    const { charWidth, charHeight, charCount } = charsetInfo;
     const wide = isWide;
-    const sheetCols = wide ? 8 : columns;
     const scale = 2;
     const pixelW = wide ? scale * 2 : scale;
     const cellW = charWidth * pixelW;
@@ -1691,6 +1711,7 @@
     tileCanvasElem;
     showFloatingPanel;
     zoomIndex;
+    sheetCols;
     recalculateOffsets();
     redraw();
   });
@@ -1778,7 +1799,11 @@
             </button>
           </div>
         </div>
-        <div class="sheet-canvas-wrapper">
+        <div
+          class="sheet-canvas-wrapper"
+          bind:this={sheetWrapperElem}
+          bind:clientWidth={sheetWrapperWidth}
+        >
           <canvas
             bind:this={sheetCanvasElem}
             onmousedown={handleSheetMouseDown}
@@ -2110,7 +2135,8 @@
     font-family: ui-monospace, monospace;
   }
   .sheet-canvas-wrapper {
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     display: flex;
     align-items: flex-start;
     justify-content: center;
