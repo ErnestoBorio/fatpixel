@@ -12,7 +12,7 @@ import {
 import { exportCharsetBinary } from './exportBinary';
 
 describe('defaultCharset', () => {
-  it('exposes CHARSET_PRESETS with C64 Uppercase, Lowercase, CP437, and Blank', () => {
+  it('exposes CHARSET_PRESETS with C64 PETSCII Upper, Lower, CP437, and Blank', () => {
     expect(CHARSET_PRESETS.length).toBe(4);
     const ids = CHARSET_PRESETS.map((p) => p.id);
     expect(ids).toContain('c64_upper');
@@ -22,15 +22,16 @@ describe('defaultCharset', () => {
   });
 
   describe('createC64UpperCharset', () => {
-    it('creates C64 Uppercase + Graphics charset with correct metadata', () => {
+    it('creates C64 PETSCII Upper charset with correct metadata and colors', () => {
       const g = createC64UpperCharset();
-      expect(g.name).toBe('C64 Uppercase');
+      expect(g.name).toBe('C64 PETSCII Upper');
       expect(g.width).toBe(8);
       expect(g.height).toBe(8);
       expect(g.bpp).toBe(1);
       expect(g.depth).toBe(2);
       expect(g.pixelAspectRatio).toBe('1:1');
       expect(g.palette.id).toBe('c64-pepto');
+      expect(g.slots).toEqual([6, 14]);
 
       const info = g.charsetInfo();
       expect(info).not.toBeNull();
@@ -93,13 +94,14 @@ describe('defaultCharset', () => {
   });
 
   describe('createC64LowerCharset', () => {
-    it('creates C64 Lowercase + Uppercase charset with correct metadata', () => {
+    it('creates C64 PETSCII Lower charset with correct metadata and colors', () => {
       const g = createC64LowerCharset();
-      expect(g.name).toBe('C64 Lowercase');
+      expect(g.name).toBe('C64 PETSCII Lower');
       expect(g.width).toBe(8);
       expect(g.height).toBe(8);
       expect(g.bpp).toBe(1);
       expect(g.palette.id).toBe('c64-pepto');
+      expect(g.slots).toEqual([6, 14]);
 
       const info = g.charsetInfo();
       expect(info?.charCount).toBe(256);
@@ -151,13 +153,14 @@ describe('defaultCharset', () => {
   });
 
   describe('createCp437Charset', () => {
-    it('creates CP437 charset (9×16, VGA palette)', () => {
+    it('creates CP437 charset (9×16, CGA Cool palette, black bg, white fg)', () => {
       const g = createCp437Charset();
       expect(g.name).toBe('CP437');
       expect(g.width).toBe(9);
       expect(g.height).toBe(16);
       expect(g.bpp).toBe(1);
-      expect(g.palette.id).toBe('vga');
+      expect(g.palette.id).toBe('cga-cool');
+      expect(g.slots).toEqual([0, 3]);
       expect(g.charsetInfo()?.charCount).toBe(256);
     });
   });
@@ -174,12 +177,13 @@ describe('defaultCharset', () => {
   });
 
   describe('createDefaultCharset', () => {
-    it('defaults to C64 Uppercase charset when called without arguments', () => {
+    it('defaults to C64 PETSCII Upper charset when called without arguments', () => {
       const g = createDefaultCharset();
-      expect(g.name).toBe('C64 Uppercase');
+      expect(g.name).toBe('C64 PETSCII Upper');
       expect(g.width).toBe(8);
       expect(g.height).toBe(8);
       expect(g.palette.id).toBe('c64-pepto');
+      expect(g.slots).toEqual([6, 14]);
     });
 
     it('creates presets by preset ID', () => {

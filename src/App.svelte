@@ -528,8 +528,8 @@
     pushHistorySnapshot();
     const count = project.graphics.length + 1;
     let name = `charset ${count}`;
-    if (preset === 'c64_upper') name = `C64 Upper Charset ${count}`;
-    else if (preset === 'c64_lower') name = `C64 Lower Charset ${count}`;
+    if (preset === 'c64_upper') name = `C64 PETSCII Upper Charset ${count}`;
+    else if (preset === 'c64_lower') name = `C64 PETSCII Lower Charset ${count}`;
     else if (preset === 'cp437') name = `CP437 Charset ${count}`;
     else if (preset === 'blank') name = `charset ${count}`;
     project.graphics = [...project.graphics, createDefaultCharset(preset, name)];

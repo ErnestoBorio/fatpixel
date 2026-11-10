@@ -1869,16 +1869,16 @@ describe('App Graphic actions and mode switching', () => {
     const presetItems = target.querySelectorAll<HTMLButtonElement>('.preset-item');
     expect(presetItems.length).toBe(4);
 
-    // 2. Click C64 Lowercase preset
-    const lowerItem = Array.from(presetItems).find((b) => b.textContent?.includes('Lowercase'));
+    // 2. Click C64 PETSCII Lower preset
+    const lowerItem = Array.from(presetItems).find((b) => b.textContent?.includes('PETSCII Lower'));
     expect(lowerItem).toBeDefined();
     lowerItem?.click();
     flushSync();
 
-    // Verify created graphic is 8x8 C64 Lowercase
+    // Verify created graphic is 8x8 C64 PETSCII Lower with c64-pepto palette, blue bg (#6) and light blue fg (#14)
     let graphicItems = target.querySelectorAll('.graphic-item');
     expect(graphicItems.length).toBe(2);
-    expect(graphicItems[1].querySelector('.name')?.textContent).toContain('C64 Lower Charset');
+    expect(graphicItems[1].querySelector('.name')?.textContent).toContain('C64 PETSCII Lower');
     expect(graphicItems[1].querySelector('.subtext')?.textContent).toContain('8×8');
 
     // 3. Open dropdown again and click CP437 preset
@@ -1892,7 +1892,7 @@ describe('App Graphic actions and mode switching', () => {
     cp437Item?.click();
     flushSync();
 
-    // Verify created graphic is 9x16 CP437
+    // Verify created graphic is 9x16 CP437 with cga-cool palette, black bg (#0) and white fg (#3)
     graphicItems = target.querySelectorAll('.graphic-item');
     expect(graphicItems.length).toBe(3);
     expect(graphicItems[2].querySelector('.name')?.textContent).toContain('CP437 Charset');

@@ -255,10 +255,10 @@
           <span>New Sprite</span>
         </button>
         <button class="dropdown-item" onclick={() => { onNewCharset?.('c64_upper'); closeMenu(); }}>
-          <span>New Charset (C64 Uppercase)</span>
+          <span>New Charset (C64 PETSCII Upper)</span>
         </button>
         <button class="dropdown-item" onclick={() => { onNewCharset?.('c64_lower'); closeMenu(); }}>
-          <span>New Charset (C64 Lowercase)</span>
+          <span>New Charset (C64 PETSCII Lower)</span>
         </button>
         <button class="dropdown-item" onclick={() => { onNewCharset?.('cp437'); closeMenu(); }}>
           <span>New Charset (CP437)</span>

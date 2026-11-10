@@ -501,7 +501,7 @@
               e.stopPropagation();
               showCharsetMenu = !showCharsetMenu;
             }}
-            title="Choose Charset preset (C64 Uppercase, C64 Lowercase, CP437, Blank)"
+            title="Choose Charset preset (C64 PETSCII Upper, C64 PETSCII Lower, CP437, Blank)"
           >
             ▾
           </button>

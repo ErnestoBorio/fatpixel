@@ -18,16 +18,16 @@ export interface CharsetPresetInfo {
 export const CHARSET_PRESETS: CharsetPresetInfo[] = [
   {
     id: 'c64_upper',
-    label: 'C64 Uppercase + Graphics',
-    description: '8×8, 256 chars, C64 palette (PETSCII standard)',
+    label: 'C64 PETSCII Upper',
+    description: '8×8, 256 chars, C64 palette, blue bg, light blue fg',
     width: 8,
     height: 8,
     paletteId: 'c64-pepto',
   },
   {
     id: 'c64_lower',
-    label: 'C64 Lowercase + Uppercase',
-    description: '8×8, 256 chars, C64 palette (PETSCII text)',
+    label: 'C64 PETSCII Lower',
+    description: '8×8, 256 chars, C64 palette, blue bg, light blue fg',
     width: 8,
     height: 8,
     paletteId: 'c64-pepto',
@@ -35,10 +35,10 @@ export const CHARSET_PRESETS: CharsetPresetInfo[] = [
   {
     id: 'cp437',
     label: 'CP437 IBM PC',
-    description: '9×16, 256 chars, VGA palette (Extended ASCII)',
+    description: '9×16, 256 chars, CGA Cool palette, black bg, white fg',
     width: 9,
     height: 16,
-    paletteId: 'vga',
+    paletteId: 'cga-cool',
   },
   {
     id: 'blank',
@@ -51,42 +51,57 @@ export const CHARSET_PRESETS: CharsetPresetInfo[] = [
 ];
 
 /**
- * Creates the Commodore 64 Uppercase + Graphics charset (8×8, 256 chars, 1 bpp, C64 palette).
+ * Creates the Commodore 64 PETSCII Upper charset (8×8, 256 chars, 1 bpp, C64 palette).
  * Character codes 0..255 follow standard Commodore PETSCII uppercase/graphics ROM layout.
  */
-export function createC64UpperCharset(name = 'C64 Uppercase'): Graphic {
-  return parseCsvToGraphic(c64UpperCsv, {
+export function createC64UpperCharset(name = 'C64 PETSCII Upper'): Graphic {
+  const g = parseCsvToGraphic(c64UpperCsv, {
     name,
     paletteId: 'c64-pepto',
     pixelAspectRatio: '1:1',
     bpp: 1,
   });
+  g.palette = { kind: 'builtin', id: 'c64-pepto' };
+  g.bpp = 1;
+  g.depth = 2;
+  g.slots = [6, 14];
+  return g;
 }
 
 /**
- * Creates the Commodore 64 Lowercase + Uppercase charset (8×8, 256 chars, 1 bpp, C64 palette).
+ * Creates the Commodore 64 PETSCII Lower charset (8×8, 256 chars, 1 bpp, C64 palette).
  * Character codes 0..255 follow standard Commodore PETSCII lowercase/uppercase ROM layout.
  */
-export function createC64LowerCharset(name = 'C64 Lowercase'): Graphic {
-  return parseCsvToGraphic(c64LowerCsv, {
+export function createC64LowerCharset(name = 'C64 PETSCII Lower'): Graphic {
+  const g = parseCsvToGraphic(c64LowerCsv, {
     name,
     paletteId: 'c64-pepto',
     pixelAspectRatio: '1:1',
     bpp: 1,
   });
+  g.palette = { kind: 'builtin', id: 'c64-pepto' };
+  g.bpp = 1;
+  g.depth = 2;
+  g.slots = [6, 14];
+  return g;
 }
 
 /**
  * Creates the default CP437 (IBM PC Extended ASCII) charset graphic.
- * Loaded from the exported FatPixel charset CSV (9×16, 256 chars, 1 bpp, 1:1, VGA palette).
+ * Loaded from the exported FatPixel charset CSV (9×16, 256 chars, 1 bpp, 1:1, CGA Cool palette).
  */
 export function createCp437Charset(name = 'CP437'): Graphic {
-  return parseCsvToGraphic(cp437Csv, {
+  const g = parseCsvToGraphic(cp437Csv, {
     name,
-    paletteId: 'vga',
+    paletteId: 'cga-cool',
     pixelAspectRatio: '1:1',
     bpp: 1,
   });
+  g.palette = { kind: 'builtin', id: 'cga-cool' };
+  g.bpp = 1;
+  g.depth = 2;
+  g.slots = [0, 3];
+  return g;
 }
 
 /**
@@ -98,7 +113,7 @@ export function createBlankCharset(name = 'Blank Charset', width = 8, height = 8
 
 /**
  * Creates a default charset graphic by preset type or custom name.
- * Default preset is C64 Uppercase ('c64_upper').
+ * Default preset is C64 PETSCII Upper ('c64_upper').
  */
 export function createDefaultCharset(
   presetOrName: CharsetPresetType | string = 'c64_upper',
@@ -106,9 +121,9 @@ export function createDefaultCharset(
 ): Graphic {
   switch (presetOrName) {
     case 'c64_upper':
-      return createC64UpperCharset(customName ?? 'C64 Uppercase');
+      return createC64UpperCharset(customName ?? 'C64 PETSCII Upper');
     case 'c64_lower':
-      return createC64LowerCharset(customName ?? 'C64 Lowercase');
+      return createC64LowerCharset(customName ?? 'C64 PETSCII Lower');
     case 'cp437':
       return createCp437Charset(customName ?? 'CP437');
     case 'blank':
