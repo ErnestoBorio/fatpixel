@@ -1600,7 +1600,7 @@
         deleteSelection();
         return;
       }
-      if (onClear) {
+      if (isCharset && onClear) {
         e.preventDefault();
         onClear();
         return;

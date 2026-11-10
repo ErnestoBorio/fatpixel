@@ -26,6 +26,7 @@
     onPaste,
     onDeselect,
     canDeselect = false,
+    isCharset = false,
     onClear,
     onInvert,
     canInvert = true,
@@ -52,6 +53,7 @@
     canPaste?: boolean;
     canDeselect?: boolean;
     canInvert?: boolean;
+    isCharset?: boolean;
     showGrid?: boolean;
     showLeftPanel?: boolean;
     showRightPanel?: boolean;
@@ -200,7 +202,10 @@
           class="dropdown-item"
           onclick={() => { onClear?.(); closeMenu(); }}
         >
-          <span>Clear Graphic</span> <span class="shortcut">{shortcuts.clear}</span>
+          <span>{isCharset ? 'Clear Character' : 'Clear Graphic'}</span>
+          {#if isCharset}
+            <span class="shortcut">{shortcuts.clear}</span>
+          {/if}
         </button>
         <button
           class="dropdown-item"

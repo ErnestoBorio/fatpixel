@@ -9,6 +9,7 @@
     fillMode = $bindable(false),
     canInvert = true,
     isScreen = false,
+    isCharset = false,
     onClear,
     onInvert,
     onShift,
@@ -22,6 +23,7 @@
     fillMode: boolean;
     canInvert?: boolean;
     isScreen?: boolean;
+    isCharset?: boolean;
     onClear?: () => void;
     onInvert?: () => void;
     onShift?: (dx: number, dy: number) => void;
@@ -148,9 +150,9 @@
     <button
       class="action-btn"
       onclick={() => onClear?.()}
-      title="Clear entire graphic (Delete / Backspace)"
+      title={isCharset ? 'Clear active character (Delete / Backspace)' : 'Clear entire graphic'}
     >
-      🗑 Clear Graphic
+      🗑 {isCharset ? 'Clear Character' : 'Clear Graphic'}
     </button>
     <button
       class="action-btn"

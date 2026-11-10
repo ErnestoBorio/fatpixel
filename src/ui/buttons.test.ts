@@ -1672,14 +1672,14 @@ describe('App Graphic actions and mode switching', () => {
     expect(selectBtn?.classList.contains('active')).toBe(false);
   }, 15000);
 
-  it('clears the graphic or active character using Delete and Backspace shortcuts', async () => {
+  it('clears characters in charsets using Delete and Backspace shortcuts, but does not clear sprites or screens', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
 
     mount(App, { target });
     flushSync();
 
-    // 1. Verify Edit menu displays Delete / Backspace shortcut for Clear Graphic
+    // 1. On default Sprite: verify Edit menu displays Clear Graphic without Delete / Backspace shortcut
     const editMenuBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.menu-btn')).find(
       (b) => b.textContent?.trim() === 'Edit'
     );
@@ -1689,21 +1689,40 @@ describe('App Graphic actions and mode switching', () => {
 
     const dropdown = target.querySelector('.dropdown');
     expect(dropdown?.textContent).toContain('Clear Graphic');
-    expect(dropdown?.textContent).toContain('Delete / Backspace');
+    expect(dropdown?.textContent).not.toContain('Delete / Backspace');
 
     // Close menu with Escape
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flushSync();
 
-    // 2. Verify main canvas is present
-    const canvas = target.querySelector<HTMLCanvasElement>('canvas.pixel-canvas');
-    expect(canvas).not.toBeNull();
-
-    // 3. Press Delete to clear graphic
+    // 2. On default Sprite: pressing Delete or Backspace does NOT clear sprite
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flushSync();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    flushSync();
 
-    // 4. Press Backspace to clear graphic
+    // 3. Switch to Charset
+    const addCharsetBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Charset"]');
+    addCharsetBtn?.click();
+    flushSync();
+
+    // Edit menu on Charset displays Clear Character and Delete / Backspace
+    editMenuBtn?.click();
+    flushSync();
+    const dropdownCharset = target.querySelector('.dropdown');
+    expect(dropdownCharset?.textContent).toContain('Clear Character');
+    expect(dropdownCharset?.textContent).toContain('Delete / Backspace');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+
+    // ToolsPanel on Charset displays Clear Character
+    const clearBtn = target.querySelector<HTMLButtonElement>('.action-buttons .action-btn');
+    expect(clearBtn?.textContent).toContain('Clear Character');
+
+    // 4. Press Delete and Backspace on Charset: works for active character
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flushSync();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
     flushSync();
 

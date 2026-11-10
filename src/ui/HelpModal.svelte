@@ -67,7 +67,7 @@
         { key: 'Enter', desc: 'Merge / commit pasted floating layer onto graphic' },
         { key: 'Del / ⌫', desc: 'Clear selected pixels to background / Discard floating paste' },
         { key: shortcuts.deselect, desc: 'Deselect active selection or commit paste layer' },
-        { key: shortcuts.clear, desc: 'Clear graphic / character to background slot' },
+        { key: shortcuts.clear, desc: 'Clear active character in charsets (or delete selection)' },
         { key: shortcuts.invert, desc: 'Invert pixel data (1 bpp modes)' },
       ],
     },
@@ -310,7 +310,7 @@
                   <li><strong>Deleting Selection / Discarding Paste:</strong> When having a pixel selection active, pressing <kbd>Del</kbd> (or <kbd>Backspace</kbd>) turns all pixels in the selection to the graphic's background color. If content has just been pasted and is still floating, pressing <kbd>Del</kbd> or <kbd>Esc</kbd> discards the floating content immediately.</li>
                   <li><strong>Smart Palette & BPP Down-Sampling:</strong> Clipboard content can be pasted repeatedly across any graphic. Palettes and bit depths (1 bpp, 2 bpp, 8 bpp) are conserved as best as possible using perceptual color distance down-sampling.</li>
                   <li><strong>Undo & Redo:</strong> Full multi-level history. Press <kbd>{shortcuts.undo}</kbd> to undo and <kbd>{shortcuts.redo}</kbd> to redo.</li>
-                  <li><strong>Clear & Invert:</strong> Press <kbd>{shortcuts.clear}</kbd> to clear the canvas to background, or <kbd>{shortcuts.invert}</kbd> to invert pixels (in 1 bpp modes).</li>
+                  <li><strong>Clear & Invert:</strong> In charsets, press <kbd>{shortcuts.clear}</kbd> to clear the active character. Use Edit &gt; Clear Graphic or Tools panel to clear an entire sprite/screen. Press <kbd>{shortcuts.invert}</kbd> to invert pixels (in 1 bpp modes).</li>
                 </ul>
               </div>
 

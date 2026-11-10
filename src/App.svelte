@@ -766,8 +766,11 @@
         canvasRef.deleteSelection();
         return;
       }
-      e.preventDefault();
-      handleClear();
+      // Delete / Backspace to clear only works for characters in charsets, not for screens or sprites
+      if (activeGraphic.isCharset()) {
+        e.preventDefault();
+        handleClear();
+      }
       return;
     }
 
@@ -813,8 +816,10 @@
         e.preventDefault();
         openProject();
       } else if (e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        handleClear();
+        if (activeGraphic.isCharset()) {
+          e.preventDefault();
+          handleClear();
+        }
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         handleInvert();
@@ -1048,6 +1053,7 @@
     onCopy={handleCopy}
     onPaste={handlePaste}
     onDeselect={handleDeselect}
+    isCharset={activeGraphic.isCharset()}
     onClear={handleClear}
     onInvert={handleInvert}
     onNewSprite={addSprite}
@@ -1100,6 +1106,7 @@
         bind:fillMode
         canInvert={activeGraphic.depth === 2}
         isScreen={activeGraphic?.isScreen() ?? false}
+        isCharset={activeGraphic?.isCharset() ?? false}
         onClear={handleClear}
         onInvert={handleInvert}
         onShift={handleShift}
