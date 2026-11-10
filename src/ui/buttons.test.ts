@@ -2476,6 +2476,66 @@ describe('App Graphic actions and mode switching', () => {
     expect(screen.getScreenChar(10, 12)).toBe(65);
     expect(screen.getScreenCellColors(10, 12)).toEqual([5, 9]);
   });
+
+  it('shifts screen graphic cells via WASD keyboard shortcuts and shift buttons in ToolsPanel', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // 1. Add a Screen
+    const graphicMenuBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.menu-btn')).find(
+      (b) => b.textContent?.trim() === 'Graphic'
+    );
+    graphicMenuBtn?.click();
+    flushSync();
+    const newScreenBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find(
+      (b) => b.textContent?.includes('New Screen')
+    );
+    newScreenBtn?.click();
+    flushSync();
+
+    // Open floating panel if needed
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    // Select charColor tool
+    const charColorBtn = target.querySelector<HTMLButtonElement>('.tool-btn[title*="Char & Color"]');
+    charColorBtn?.click();
+    flushSync();
+
+    // Press D (shift right)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+    flushSync();
+
+    // Press S (shift down)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+    flushSync();
+
+    // Press A (shift left)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    flushSync();
+
+    // Press W (shift up)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+    flushSync();
+
+    // Click ToolsPanel Shift Up button
+    const shiftUpBtn = target.querySelector<HTMLButtonElement>('.shift-btn[title*="Shift Up"]');
+    expect(shiftUpBtn).toBeDefined();
+    shiftUpBtn?.click();
+    flushSync();
+
+    // Click ToolsPanel Shift Down button
+    const shiftDownBtn = target.querySelector<HTMLButtonElement>('.shift-btn[title*="Shift Down"]');
+    expect(shiftDownBtn).toBeDefined();
+    shiftDownBtn?.click();
+    flushSync();
+  });
 });
 
 

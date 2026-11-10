@@ -749,6 +749,30 @@ export class Graphic {
       return true;
     }
 
+    if (this.isScreen() && this.kind.kind === 'screen') {
+      const cols = this.kind.columns;
+      const rows = this.kind.rows;
+      if (!this.screenChars || !this.screenColors) return false;
+      const tempChars = new Uint16Array(this.screenChars);
+      const tempColors = new Uint8Array(this.screenColors);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const srcX = (((x - dx) % cols) + cols) % cols;
+          const srcY = (((y - dy) % rows) + rows) % rows;
+          const dstIdx = y * cols + x;
+          const srcIdx = srcY * cols + srcX;
+          this.screenChars[dstIdx] = tempChars[srcIdx];
+          const dstOff = dstIdx * this.depth;
+          const srcOff = srcIdx * this.depth;
+          for (let s = 0; s < this.depth; s++) {
+            this.screenColors[dstOff + s] = tempColors[srcOff + s];
+          }
+        }
+      }
+      return true;
+    }
+
     const w = this.sheetWidth();
     const h = this.sheetHeight();
     const temp = new Uint8Array(this.pixels);
@@ -775,6 +799,30 @@ export class Graphic {
           const p2 = this.getCharPixel(charIndex, oppX, ly) ?? 0;
           this.setCharPixel(charIndex, lx, ly, p2);
           this.setCharPixel(charIndex, oppX, ly, p1);
+        }
+      }
+      return true;
+    }
+
+    if (this.isScreen() && this.kind.kind === 'screen') {
+      const cols = this.kind.columns;
+      const rows = this.kind.rows;
+      if (!this.screenChars || !this.screenColors) return false;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < Math.floor(cols / 2); x++) {
+          const oppX = cols - 1 - x;
+          const idx1 = y * cols + x;
+          const idx2 = y * cols + oppX;
+          const tmpChar = this.screenChars[idx1];
+          this.screenChars[idx1] = this.screenChars[idx2];
+          this.screenChars[idx2] = tmpChar;
+          const off1 = idx1 * this.depth;
+          const off2 = idx2 * this.depth;
+          for (let s = 0; s < this.depth; s++) {
+            const tmpColor = this.screenColors[off1 + s];
+            this.screenColors[off1 + s] = this.screenColors[off2 + s];
+            this.screenColors[off2 + s] = tmpColor;
+          }
         }
       }
       return true;
@@ -813,6 +861,30 @@ export class Graphic {
       return true;
     }
 
+    if (this.isScreen() && this.kind.kind === 'screen') {
+      const cols = this.kind.columns;
+      const rows = this.kind.rows;
+      if (!this.screenChars || !this.screenColors) return false;
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < Math.floor(rows / 2); y++) {
+          const oppY = rows - 1 - y;
+          const idx1 = y * cols + x;
+          const idx2 = oppY * cols + x;
+          const tmpChar = this.screenChars[idx1];
+          this.screenChars[idx1] = this.screenChars[idx2];
+          this.screenChars[idx2] = tmpChar;
+          const off1 = idx1 * this.depth;
+          const off2 = idx2 * this.depth;
+          for (let s = 0; s < this.depth; s++) {
+            const tmpColor = this.screenColors[off1 + s];
+            this.screenColors[off1 + s] = this.screenColors[off2 + s];
+            this.screenColors[off2 + s] = tmpColor;
+          }
+        }
+      }
+      return true;
+    }
+
     const w = this.sheetWidth();
     const h = this.sheetHeight();
     for (let x = 0; x < w; x++) {
@@ -833,6 +905,24 @@ export class Graphic {
       if (this.width === this.height) return false;
     } else if (this.isCharset()) {
       if (this.sheetWidth() === this.sheetHeight()) return false;
+    } else if (this.isScreen() && this.kind.kind === 'screen') {
+      const cols = this.kind.columns;
+      const rows = this.kind.rows;
+      if (cols === rows) return false;
+      if (!this.screenChars) return false;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const charCode = this.screenChars[y * cols + x];
+          if (charCode !== 32) {
+            const targetX = clockwise ? rows - 1 - y : y;
+            const targetY = clockwise ? x : cols - 1 - x;
+            if (targetX < 0 || targetX >= cols || targetY < 0 || targetY >= rows) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
     } else if (this.width === this.height) {
       return false;
     }
@@ -879,6 +969,33 @@ export class Graphic {
             const targetY = clockwise ? lx : cw - 1 - lx;
             if (targetX >= 0 && targetX < cw && targetY >= 0 && targetY < ch) {
               this.setCharPixel(charIndex, targetX, targetY, val);
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    if (this.isScreen() && this.kind.kind === 'screen') {
+      const cols = this.kind.columns;
+      const rows = this.kind.rows;
+      if (!this.screenChars || !this.screenColors) return false;
+      const tempChars = new Uint16Array(this.screenChars);
+      const tempColors = new Uint8Array(this.screenColors);
+      this.clearScreen(32, this.slots);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const srcIdx = y * cols + x;
+          const targetX = clockwise ? rows - 1 - y : y;
+          const targetY = clockwise ? x : cols - 1 - x;
+          if (targetX >= 0 && targetX < cols && targetY >= 0 && targetY < rows) {
+            const dstIdx = targetY * cols + targetX;
+            this.screenChars[dstIdx] = tempChars[srcIdx];
+            const dstOff = dstIdx * this.depth;
+            const srcOff = srcIdx * this.depth;
+            for (let s = 0; s < this.depth; s++) {
+              this.screenColors[dstOff + s] = tempColors[srcOff + s];
             }
           }
         }

@@ -833,9 +833,79 @@ describe('Clipboard and Copy & Paste', () => {
       const charset = Graphic.newCharset('c64_font', 8, 8);
       const screen = Graphic.newScreen('Main Menu', 40, 25, 'c64_font');
       const project = new Project('Test', [charset, screen]);
-
       const found = project.findCharsetForScreen(screen);
       expect(found).toBe(charset);
+    });
+
+    it('shifts screen cells (chars and colors) with edge wrap (WASD)', () => {
+      const screen = Graphic.newScreen('Screen 1', 5, 4, 'c64_chars', 2);
+      screen.clearScreen(32, [0, 1]);
+      screen.setScreenChar(1, 1, 65); // 'A'
+      screen.setScreenCellColors(1, 1, [3, 7]);
+
+      // Shift right (D)
+      screen.shiftPixels(1, 0);
+      expect(screen.getScreenChar(1, 1)).toBe(32);
+      expect(screen.getScreenChar(2, 1)).toBe(65);
+      expect(screen.getScreenCellColors(2, 1)).toEqual([3, 7]);
+
+      // Shift down (S)
+      screen.shiftPixels(0, 1);
+      expect(screen.getScreenChar(2, 1)).toBe(32);
+      expect(screen.getScreenChar(2, 2)).toBe(65);
+      expect(screen.getScreenCellColors(2, 2)).toEqual([3, 7]);
+
+      // Shift left (A)
+      screen.shiftPixels(-1, 0);
+      expect(screen.getScreenChar(2, 2)).toBe(32);
+      expect(screen.getScreenChar(1, 2)).toBe(65);
+      expect(screen.getScreenCellColors(1, 2)).toEqual([3, 7]);
+
+      // Shift up (W)
+      screen.shiftPixels(0, -1);
+      expect(screen.getScreenChar(1, 2)).toBe(32);
+      expect(screen.getScreenChar(1, 1)).toBe(65);
+      expect(screen.getScreenCellColors(1, 1)).toEqual([3, 7]);
+
+      // Test wrapping left across edge: (1, 1) -> (0, 1) -> (4, 1)
+      screen.shiftPixels(-1, 0);
+      expect(screen.getScreenChar(0, 1)).toBe(65);
+      screen.shiftPixels(-1, 0);
+      expect(screen.getScreenChar(0, 1)).toBe(32);
+      expect(screen.getScreenChar(4, 1)).toBe(65);
+      expect(screen.getScreenCellColors(4, 1)).toEqual([3, 7]);
+
+      // Test wrapping up across edge: (4, 1) -> (4, 0) -> (4, 3)
+      screen.shiftPixels(0, -1);
+      expect(screen.getScreenChar(4, 0)).toBe(65);
+      screen.shiftPixels(0, -1);
+      expect(screen.getScreenChar(4, 0)).toBe(32);
+      expect(screen.getScreenChar(4, 3)).toBe(65);
+      expect(screen.getScreenCellColors(4, 3)).toEqual([3, 7]);
+    });
+
+    it('mirrors and rotates screen cells (chars and colors)', () => {
+      const screen = Graphic.newScreen('Screen 1', 4, 4, 'c64_chars', 2);
+      screen.clearScreen(32, [0, 1]);
+      screen.setScreenChar(0, 1, 88);
+      screen.setScreenCellColors(0, 1, [2, 5]);
+
+      // Mirror horizontal
+      screen.mirrorH();
+      expect(screen.getScreenChar(0, 1)).toBe(32);
+      expect(screen.getScreenChar(3, 1)).toBe(88);
+      expect(screen.getScreenCellColors(3, 1)).toEqual([2, 5]);
+
+      // Mirror vertical
+      screen.mirrorV();
+      expect(screen.getScreenChar(3, 1)).toBe(32);
+      expect(screen.getScreenChar(3, 2)).toBe(88);
+      expect(screen.getScreenCellColors(3, 2)).toEqual([2, 5]);
+
+      // Rotate clockwise 90 degrees in 4x4 screen: (3, 2) -> (rows - 1 - y, x) = (4 - 1 - 2, 3) = (1, 3)
+      screen.rotate(true);
+      expect(screen.getScreenChar(1, 3)).toBe(88);
+      expect(screen.getScreenCellColors(1, 3)).toEqual([2, 5]);
     });
   });
 });

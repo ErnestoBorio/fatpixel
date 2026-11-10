@@ -390,7 +390,12 @@
         const gx = selectionRect.x + lx;
         const gy = selectionRect.y + ly;
         if (inDrawBounds(gx, gy)) {
-          if (setPixelVal(gx, gy, 0)) {
+          if (isScreen) {
+            graphic.setScreenChar(gx, gy, 32);
+            const bgIdx = isDirect ? secondary : (graphic.slots[0] ?? 0);
+            graphic.setScreenCellColors(gx, gy, Array.from({ length: graphic.depth }, () => bgIdx));
+            changed = true;
+          } else if (setPixelVal(gx, gy, 0)) {
             changed = true;
           }
         }
