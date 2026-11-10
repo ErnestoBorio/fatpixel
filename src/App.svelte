@@ -28,6 +28,7 @@
   import { loadCsvGraphic } from './model/importCsv';
   import { exportGraphicToCsv } from './model/exportCsv';
   import { exportGraphicBinary } from './model/exportBinary';
+  import { createDefaultCharset } from './model/defaultCharset';
   import { isMac, getShortcuts } from './platform';
   import ImportModal from './ui/ImportModal.svelte';
 
@@ -493,7 +494,7 @@
   function addCharset() {
     pushHistorySnapshot();
     const name = `charset ${project.graphics.length + 1}`;
-    project.graphics = [...project.graphics, Graphic.newCharset(name, 8, 8, 256, 16)];
+    project.graphics = [...project.graphics, createDefaultCharset(name)];
     activeGraphicIndex = project.graphics.length - 1;
     notifyGraphicChange();
     canvasRef?.fitToWindow();
@@ -503,7 +504,7 @@
     pushHistorySnapshot();
     let charset = project.graphics.find((g) => g.isCharset());
     if (!charset) {
-      charset = Graphic.newCharset('charset 1', 8, 8, 256, 16);
+      charset = createDefaultCharset('charset 1');
       project.graphics = [...project.graphics, charset];
     }
     const name = `screen ${project.graphics.length + 1}`;

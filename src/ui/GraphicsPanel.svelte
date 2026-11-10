@@ -482,7 +482,7 @@
         <button class="add-btn" onclick={() => onAddSprite?.()} title="Add new C64 Sprite (24×21, 1 bpp)">
           + Sprite
         </button>
-        <button class="add-btn" onclick={() => onAddCharset?.()} title="Add new C64 Charset (8×8, 256 chars)">
+        <button class="add-btn" onclick={() => onAddCharset?.()} title="Add new CP437 Charset (9×16, 256 chars)">
           + Charset
         </button>
         <button class="add-btn" onclick={() => onAddScreen?.()} title="Add new Screen (e.g. 40×25 chars)">

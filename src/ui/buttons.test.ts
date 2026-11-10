@@ -154,8 +154,8 @@ describe('App Graphic actions and mode switching', () => {
 
     expect(wInput.disabled).toBe(false);
     expect(hInput.disabled).toBe(false);
-    expect(wInput.value).toBe('8');
-    expect(hInput.value).toBe('8');
+    expect(wInput.value).toBe('9');
+    expect(hInput.value).toBe('16');
 
     // Resize character width to 16
     wInput.value = '16';
@@ -174,26 +174,26 @@ describe('App Graphic actions and mode switching', () => {
     const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
     expect(statusDim?.textContent).toContain('16 × 12');
 
-    // First Undo restores height to 8 (16 × 8)
+    // First Undo restores height to 16 (16 × 16)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
     flushSync();
     expect(wInput.value).toBe('16');
-    expect(hInput.value).toBe('8');
-    expect(statusDim?.textContent).toContain('16 × 8');
+    expect(hInput.value).toBe('16');
+    expect(statusDim?.textContent).toContain('16 × 16');
 
-    // Second Undo restores width to 8 (8 × 8)
+    // Second Undo restores width to 9 (9 × 16)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
     flushSync();
-    expect(wInput.value).toBe('8');
-    expect(hInput.value).toBe('8');
-    expect(statusDim?.textContent).toContain('8 × 8');
+    expect(wInput.value).toBe('9');
+    expect(hInput.value).toBe('16');
+    expect(statusDim?.textContent).toContain('9 × 16');
 
-    // Redo restores to 16 × 8
+    // Redo restores to 16 × 16
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }));
     flushSync();
     expect(wInput.value).toBe('16');
-    expect(hInput.value).toBe('8');
-    expect(statusDim?.textContent).toContain('16 × 8');
+    expect(hInput.value).toBe('16');
+    expect(statusDim?.textContent).toContain('16 × 16');
 
     // Second Redo restores to 16 × 12
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }));
@@ -281,13 +281,13 @@ describe('App Graphic actions and mode switching', () => {
     const charsetDimInputs = charRow?.querySelectorAll('input.num-input');
     expect(charsetDimInputs?.length).toBe(2);
 
-    // Active charset status bar should show 8x8 dimensions
+    // Active charset status bar should show 9x16 dimensions
     const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
-    expect(statusDim?.textContent).toContain('8 × 8 (1 bpp · 1:1)');
+    expect(statusDim?.textContent).toContain('9 × 16 (1 bpp · 1:1)');
 
-    // Properties badge should show 128x128 sheet
+    // Properties badge should show 144x256 sheet
     const charsetBadge = target.querySelector<HTMLElement>('.charset-info-badge');
-    expect(charsetBadge?.textContent).toContain('256 chars · 16 cols · 128×128 sheet');
+    expect(charsetBadge?.textContent).toContain('256 chars · 16 cols · 144×256 sheet');
   });
 
   it('manages menu bar click-to-open and hover-when-open submenus', async () => {
@@ -732,14 +732,14 @@ describe('App Graphic actions and mode switching', () => {
     // Verify single character preview canvas exists to the left of the 5x5 tiling preview
     const charCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.char-preview-canvas');
     expect(charCanvas).not.toBeNull();
-    expect(charCanvas?.width).toBe(16);
-    expect(charCanvas?.height).toBe(16);
+    expect(charCanvas?.width).toBe(18);
+    expect(charCanvas?.height).toBe(32);
 
-    // Verify canvas exists with 5x5 matrix dimensions (8x8 char at 2x scale: 5 * 8 * 2 = 80)
+    // Verify canvas exists with 5x5 matrix dimensions (9x16 char at 2x scale: 5 * 9 * 2 = 90, 5 * 16 * 2 = 160)
     const tileCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.tile-preview-canvas');
     expect(tileCanvas).not.toBeNull();
-    expect(tileCanvas?.width).toBe(80);
-    expect(tileCanvas?.height).toBe(80);
+    expect(tileCanvas?.width).toBe(90);
+    expect(tileCanvas?.height).toBe(160);
 
     // Single character canvas comes before tiling canvas in DOM order
     expect(charCanvas!.compareDocumentPosition(tileCanvas!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1011,7 +1011,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(charsetItem).toBeDefined();
 
     const subtext = charsetItem?.querySelector('.subtext')?.textContent?.trim();
-    expect(subtext).toContain('8×8');
+    expect(subtext).toContain('9×16');
     expect(subtext).not.toContain('256c');
   });
 
@@ -1096,6 +1096,16 @@ describe('App Graphic actions and mode switching', () => {
     const addCharsetBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Charset"]');
     addCharsetBtn?.click();
     flushSync();
+
+    // Resize to 8x8 to verify 8x8 2:1 sheet layout formulas
+    const charInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .dim-inputs .num-input');
+    if (charInputs.length >= 2) {
+      charInputs[0].value = '8';
+      charInputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+      charInputs[1].value = '8';
+      charInputs[1].dispatchEvent(new Event('change', { bubbles: true }));
+      flushSync();
+    }
 
     // If floating panel is minimized, open it
     const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
@@ -1732,10 +1742,10 @@ describe('App Graphic actions and mode switching', () => {
     expect(charCanvas).not.toBeNull();
     expect(tileCanvas).not.toBeNull();
     expect(charCanvas!.compareDocumentPosition(tileCanvas!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(charCanvas?.width).toBe(16);
-    expect(charCanvas?.height).toBe(16);
-    expect(tileCanvas?.width).toBe(80);
-    expect(tileCanvas?.height).toBe(80);
+    expect(charCanvas?.width).toBe(18);
+    expect(charCanvas?.height).toBe(32);
+    expect(tileCanvas?.width).toBe(90);
+    expect(tileCanvas?.height).toBe(160);
 
     // 3. Test pasting into char 0 without confirming
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }));
