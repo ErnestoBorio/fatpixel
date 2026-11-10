@@ -859,17 +859,39 @@
           ctx.fillRect(cx + lx * pixelW, cy + ly * pixelH, pixelW, pixelH);
         }
       }
+    }
 
-      // Active character highlight
-      if (c === activeCharIndex) {
-        ctx.strokeStyle = '#00d2ff';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(cx - 1, cy - 1, cellW + 2, cellH + 2);
-      } else if (c === sheetHoverChar) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cx - 0.5, cy - 0.5, cellW + 1, cellH + 1);
-      }
+    // Hover character highlight (drawn over background, under active highlight)
+    if (
+      sheetHoverChar !== null &&
+      sheetHoverChar >= 0 &&
+      sheetHoverChar < charCount &&
+      sheetHoverChar !== activeCharIndex
+    ) {
+      const hCol = sheetHoverChar % sheetCols;
+      const hRow = Math.floor(sheetHoverChar / sheetCols);
+      const hx = gap + hCol * (cellW + gap);
+      const hy = gap + hRow * (cellH + gap);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hx - 0.5, hy - 0.5, cellW + 1, cellH + 1);
+      ctx.restore();
+    }
+
+    // Active character highlight (rectangular frame over all cells)
+    if (activeCharIndex >= 0 && activeCharIndex < charCount) {
+      const aCol = activeCharIndex % sheetCols;
+      const aRow = Math.floor(activeCharIndex / sheetCols);
+      const ax = gap + aCol * (cellW + gap);
+      const ay = gap + aRow * (cellH + gap);
+
+      ctx.save();
+      ctx.strokeStyle = '#00d2ff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ax, ay, cellW, cellH);
+      ctx.restore();
     }
   }
 

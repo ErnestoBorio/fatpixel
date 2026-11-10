@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, flushSync } from 'svelte';
 import App from '../App.svelte';
 import Canvas from './Canvas.svelte';
@@ -2157,6 +2157,62 @@ describe('App Graphic actions and mode switching', () => {
     // The sheet preview reduces columns to 14 (not a power of 2): 14 * 19 + 1 = 267px <= 273px.
     expect(sheetCanvas!.width).toBeLessThanOrEqual(273);
     expect(sheetCanvas!.width).toBe(267);
+  });
+
+  it('renders charset sheet selection rect after all character cells as a clean rectangle', async () => {
+    const drawCalls: string[] = [];
+    const strokeRectArgs: any[] = [];
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, contextId: string) {
+      if (contextId === '2d' && this.parentElement?.classList.contains('sheet-canvas-wrapper')) {
+        return {
+          fillRect: (..._args: any[]) => {
+            drawCalls.push('fillRect');
+          },
+          strokeRect: (...args: any[]) => {
+            drawCalls.push('strokeRect');
+            strokeRectArgs.push(args);
+          },
+          save: () => {},
+          restore: () => {},
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+        } as any;
+      }
+      return originalGetContext.call(this, contextId);
+    });
+
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    const addCharsetBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Charset"]');
+    addCharsetBtn?.click();
+    flushSync();
+
+    const openPill = target.querySelector<HTMLButtonElement>('.floating-panel-pill');
+    if (openPill) {
+      openPill.click();
+      flushSync();
+    }
+
+    // strokeRect for activeCharIndex should have been called
+    expect(drawCalls).toContain('strokeRect');
+    // The LAST drawing call on the sheet canvas must be the strokeRect (active character highlight),
+    // ensuring no fillRect runs after strokeRect to clip or extend lines past corners!
+    expect(drawCalls[drawCalls.length - 1]).toBe('strokeRect');
+
+    // And strokeRect coordinates for char 0 in standard 8x8 (col 0, row 0, cellW=16, cellH=16):
+    // ax=1, ay=1, cellW=16, cellH=16
+    expect(strokeRectArgs.length).toBeGreaterThan(0);
+    const lastStroke = strokeRectArgs[strokeRectArgs.length - 1];
+    expect(lastStroke).toEqual([1, 1, 16, 16]);
+
+    vi.restoreAllMocks();
   });
 });
 
