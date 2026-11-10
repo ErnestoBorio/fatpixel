@@ -12,6 +12,7 @@
     onGraphicChange,
     onAddSprite,
     onAddCharset,
+    onAddScreen,
     onDuplicateGraphic,
     onDeleteGraphic,
     onReorderGraphics,
@@ -23,6 +24,7 @@
     onGraphicChange?: () => void;
     onAddSprite?: () => void;
     onAddCharset?: () => void;
+    onAddScreen?: () => void;
     onDuplicateGraphic?: (idx: number) => void;
     onDeleteGraphic?: (idx: number) => void;
     onReorderGraphics?: (fromIdx: number, toIdx: number) => void;
@@ -142,6 +144,43 @@
         }
       }
 
+      if (graphic.isScreen()) {
+        const info = graphic.screenInfo();
+        const cols = info?.columns ?? 40;
+        const rows = info?.rows ?? 25;
+        const linkedCs = project.findCharsetForScreen(graphic);
+        const cw = linkedCs?.width ?? 8;
+        const ch = linkedCs?.height ?? 8;
+        const aspect = (linkedCs?.pixelAspectRatio === '2:1' || graphic.pixelAspectRatio === '2:1') ? 2 : 1;
+        const fullW = cols * cw * aspect;
+        const fullH = rows * ch;
+        const targetW = 40;
+        const targetH = Math.max(16, Math.min(32, Math.round((targetW * fullH) / fullW)));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const bg = slotColor(graphic, pal, 0);
+        ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+        ctx.fillRect(0, 0, targetW, targetH);
+
+        const cellW = targetW / cols;
+        const cellH = targetH / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const charCode = graphic.getScreenChar(c, r);
+            if (charCode === 32 || charCode === 0) continue;
+            const col1 = graphic.getScreenCellColor(c, r, 1);
+            const rgb = pal.colors[col1] ?? bg;
+            ctx.fillStyle = `rgb(${rgb.r},${rgb.g},${rgb.b})`;
+            ctx.fillRect(c * cellW, r * cellH, Math.max(1, cellW), Math.max(1, cellH));
+          }
+        }
+        return;
+      }
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const val = graphic.isCharset()
@@ -165,6 +204,10 @@
   function graphicSubtext(g: Graphic, _rev: number): string {
     const bpp = g.bpp;
     const aspect = g.pixelAspectRatio;
+    if (g.isScreen()) {
+      const info = g.screenInfo();
+      return `${info?.columns ?? 40}×${info?.rows ?? 25} chars · ${bpp}bpp (Screen)`;
+    }
     return `${g.width}×${g.height} · ${bpp}bpp (${aspect})`;
   }
 </script>
@@ -341,6 +384,82 @@
             <span class="charset-info-badge">{info.charCount} chars · {info.columns} cols · {activeGraphic.sheetWidth()}×{activeGraphic.sheetHeight()} sheet</span>
           </div>
         {/if}
+      {:else if activeGraphic.isScreen()}
+        {@const info = activeGraphic.screenInfo()}
+        {#if info}
+          <!-- Linked Charset selector -->
+          <div class="field-row">
+            <span class="label">Charset:</span>
+            <select
+              class="charset-select"
+              value={info.charsetId ?? ''}
+              onchange={(e) => {
+                const val = (e.target as HTMLSelectElement).value;
+                onBeforeChange?.();
+                if (activeGraphic.kind.kind === 'screen') {
+                  activeGraphic.kind.charsetId = val || undefined;
+                }
+                onGraphicChange?.();
+              }}
+            >
+              {#each project.graphics.filter((g: Graphic) => g.isCharset()) as cs}
+                <option value={cs.name}>{cs.name}</option>
+              {/each}
+              {#if project.graphics.filter((g: Graphic) => g.isCharset()).length === 0}
+                <option value="">(No Charset in Project)</option>
+              {/if}
+            </select>
+          </div>
+
+          <!-- Screen Dimensions (Columns x Rows) -->
+          <div class="field-row">
+            <span class="label">Chars:</span>
+            <div class="dim-inputs">
+              <span>Cols:</span>
+              <input
+                type="number"
+                min="1"
+                max="256"
+                value={info.columns}
+                class="num-input"
+                title="Screen columns (characters across)"
+                onchange={(e) => {
+                  const input = e.target as HTMLInputElement;
+                  const val = parseInt(input.value, 10);
+                  if (val > 0 && val !== info.columns) {
+                    onBeforeChange?.();
+                    activeGraphic.resizeScreen(val, info.rows);
+                    onGraphicChange?.();
+                  }
+                }}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                }}
+              />
+              <span>Rows:</span>
+              <input
+                type="number"
+                min="1"
+                max="256"
+                value={info.rows}
+                class="num-input"
+                title="Screen rows (characters down)"
+                onchange={(e) => {
+                  const input = e.target as HTMLInputElement;
+                  const val = parseInt(input.value, 10);
+                  if (val > 0 && val !== info.rows) {
+                    onBeforeChange?.();
+                    activeGraphic.resizeScreen(info.columns, val);
+                    onGraphicChange?.();
+                  }
+                }}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                }}
+              />
+            </div>
+          </div>
+        {/if}
       {/if}
     </div>
   {:else}
@@ -365,6 +484,9 @@
         </button>
         <button class="add-btn" onclick={() => onAddCharset?.()} title="Add new C64 Charset (8×8, 256 chars)">
           + Charset
+        </button>
+        <button class="add-btn" onclick={() => onAddScreen?.()} title="Add new Screen (e.g. 40×25 chars)">
+          + Screen
         </button>
       </div>
     </div>
@@ -758,5 +880,20 @@
     color: #6e6e73;
     font-style: italic;
     padding: 10px 0;
+  }
+  .charset-select {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    outline: none;
+    cursor: pointer;
+  }
+  .charset-select:focus {
+    border-color: #0a84ff;
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.3);
   }
 </style>

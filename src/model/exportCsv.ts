@@ -11,9 +11,16 @@ import { BUILTIN_PALETTES, getBuiltinPalette } from './palette';
  * # Fatpixel; sprite; Dragon; 24x21; 2bpp; 2:1; Commodore 64
  */
 export function formatFatpixelCsvHeader(graphic: Graphic): string {
-  const kind = graphic.isCharset() ? 'charset' : 'sprite';
+  let kind = 'sprite';
+  let size = `${graphic.width}x${graphic.height}`;
+  if (graphic.isCharset()) {
+    kind = 'charset';
+  } else if (graphic.isScreen()) {
+    kind = 'screen';
+    const sInfo = graphic.screenInfo();
+    size = `${sInfo?.columns ?? 40}x${sInfo?.rows ?? 25}`;
+  }
   const name = graphic.name;
-  const size = `${graphic.width}x${graphic.height}`;
   const bpp = `${graphic.bpp}bpp`;
   const aspect = graphic.pixelAspectRatio;
 
@@ -27,19 +34,58 @@ export function formatFatpixelCsvHeader(graphic: Graphic): string {
     paletteName = 'Custom';
   }
 
-  return `# Fatpixel; ${kind}; ${name}; ${size}; ${bpp}; ${aspect}; ${paletteName}`;
+  let header = `# Fatpixel; ${kind}; ${name}; ${size}; ${bpp}; ${aspect}; ${paletteName}`;
+  if (graphic.isScreen()) {
+    const sInfo = graphic.screenInfo();
+    if (sInfo?.charsetId) {
+      header += `; charset: ${sInfo.charsetId}`;
+    }
+  }
+  return header;
 }
 
 /**
- * Exports a Graphic (Sprite or Charset) to CSV string format.
+ * Exports a Graphic (Sprite, Charset, or Screen) to CSV string format.
  *
  * Includes the `# Fatpixel; ...` metadata header on the first line.
  * - For Sprites: Row-by-row across sprite width x height, 1 decimal slot index per pixel.
  * - For Charsets: Sequential ROM order (Char 0 row 0..ch-1, then Char 1 row 0..ch-1, ..., Char N).
  *   Each line contains `charWidth` (e.g. 8) decimal palette slot indices.
+ * - For Screens:
+ *   - Character matrix (columns x rows decimal char codes).
+ *   - Per-cell color matrices for each color slot (0..depth-1).
  */
 export function exportGraphicToCsv(graphic: Graphic): string {
   const header = formatFatpixelCsvHeader(graphic) + '\n';
+
+  if (graphic.isScreen()) {
+    const info = graphic.screenInfo();
+    const cols = info ? info.columns : 40;
+    const rows = info ? info.rows : 25;
+    let csv = header;
+
+    csv += '# Characters\n';
+    for (let r = 0; r < rows; r++) {
+      const rowVals: number[] = [];
+      for (let c = 0; c < cols; c++) {
+        rowVals.push(graphic.getScreenChar(c, r));
+      }
+      csv += rowVals.join(',') + '\n';
+    }
+
+    const depth = graphic.depth;
+    for (let slot = 0; slot < depth; slot++) {
+      csv += `# Cell Colors Slot ${slot}\n`;
+      for (let r = 0; r < rows; r++) {
+        const rowVals: number[] = [];
+        for (let c = 0; c < cols; c++) {
+          rowVals.push(graphic.getScreenCellColor(c, r, slot));
+        }
+        csv += rowVals.join(',') + '\n';
+      }
+    }
+    return csv;
+  }
 
   if (graphic.isCharset()) {
     const info = graphic.charsetInfo();

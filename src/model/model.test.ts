@@ -696,5 +696,107 @@ describe('Clipboard and Copy & Paste', () => {
     const c = slotColor(g, cga, 2);
     expect(c).toEqual(cga.colors[2]);
   });
+
+  describe('Screen Graphic Model', () => {
+    it('creates a new Screen with character grid and cell colors', () => {
+      const screen = Graphic.newScreen('Title Screen', 40, 25, 'charset 1', 2, 'hires');
+      expect(screen.isScreen()).toBe(true);
+      expect(screen.isCharset()).toBe(false);
+      expect(screen.isSprite()).toBe(false);
+      expect(screen.width).toBe(40);
+      expect(screen.height).toBe(25);
+      expect(screen.bpp).toBe(1); // depth 2 -> 1 bpp
+      expect(screen.screenInfo()).toEqual({
+        columns: 40,
+        rows: 25,
+        charsetId: 'charset 1',
+      });
+
+      // Default cell values: space (32) and default slots [0, 1]
+      expect(screen.getScreenChar(0, 0)).toBe(32);
+      expect(screen.getScreenCellColors(0, 0)).toEqual([0, 1]);
+      expect(screen.getScreenCellColor(0, 0, 0)).toBe(0);
+      expect(screen.getScreenCellColor(0, 0, 1)).toBe(1);
+    });
+
+    it('sets and gets character and per-cell colors', () => {
+      const screen = Graphic.newScreen('Game Screen', 20, 15, 'chars', 4, 'wide');
+      expect(screen.bpp).toBe(2); // depth 4 -> 2 bpp
+      expect(screen.getScreenCellColors(5, 5)).toEqual([0, 1, 2, 3]);
+
+      // Set char
+      const changedChar = screen.setScreenChar(5, 5, 65);
+      expect(changedChar).toBe(true);
+      expect(screen.getScreenChar(5, 5)).toBe(65);
+
+      // Set specific slot color
+      const changedColor = screen.setScreenCellColor(5, 5, 1, 7); // slot 1 = color 7
+      expect(changedColor).toBe(true);
+      expect(screen.getScreenCellColor(5, 5, 1)).toBe(7);
+
+      // Set full cell colors
+      screen.setScreenCellColors(5, 5, [0, 7, 2, 14]);
+      expect(screen.getScreenCellColors(5, 5)).toEqual([0, 7, 2, 14]);
+
+      // Out of bounds handling
+      expect(screen.getScreenChar(-1, 0)).toBe(0);
+      expect(screen.setScreenChar(-1, 0, 10)).toBe(false);
+      expect(screen.getScreenCellColors(99, 99)).toEqual([0, 1, 2, 3]);
+    });
+
+    it('clears and resizes screen correctly', () => {
+      const screen = Graphic.newScreen('Screen', 10, 10);
+      screen.setScreenChar(2, 2, 65);
+      screen.setScreenCellColors(2, 2, [5, 6]);
+
+      screen.clear();
+      expect(screen.getScreenChar(2, 2)).toBe(32);
+
+      // Resize screen
+      screen.setScreenChar(1, 1, 99);
+      screen.resize(15, 12);
+      expect(screen.width).toBe(15);
+      expect(screen.height).toBe(12);
+      expect(screen.getScreenChar(1, 1)).toBe(99);
+      expect(screen.getScreenChar(14, 11)).toBe(32);
+    });
+
+    it('clones and serializes Screen to/from JSON', () => {
+      const screen = Graphic.newScreen('Screen 1', 10, 5, 'c64_chars', 4);
+      screen.setScreenChar(3, 2, 88);
+      screen.setScreenCellColors(3, 2, [0, 4, 8, 12]);
+
+      const cloned = screen.clone();
+      expect(cloned.name).toBe('Screen 1');
+      expect(cloned.isScreen()).toBe(true);
+      expect(cloned.getScreenChar(3, 2)).toBe(88);
+      expect(cloned.getScreenCellColors(3, 2)).toEqual([0, 4, 8, 12]);
+
+      // Modifying clone does not alter original
+      cloned.setScreenChar(3, 2, 99);
+      expect(screen.getScreenChar(3, 2)).toBe(88);
+
+      // JSON roundtrip
+      const json = screen.toJson();
+      expect(json.kind).toBe('screen');
+      expect(json.screen_columns).toBe(10);
+      expect(json.screen_rows).toBe(5);
+      expect(json.charset_id).toBe('c64_chars');
+
+      const restored = Graphic.fromJson(json);
+      expect(restored.isScreen()).toBe(true);
+      expect(restored.getScreenChar(3, 2)).toBe(88);
+      expect(restored.getScreenCellColors(3, 2)).toEqual([0, 4, 8, 12]);
+    });
+
+    it('links screen with charset in project', () => {
+      const charset = Graphic.newCharset('c64_font', 8, 8);
+      const screen = Graphic.newScreen('Main Menu', 40, 25, 'c64_font');
+      const project = new Project('Test', [charset, screen]);
+
+      const found = project.findCharsetForScreen(screen);
+      expect(found).toBe(charset);
+    });
+  });
 });
 

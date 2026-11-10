@@ -54,17 +54,26 @@ export type GraphicKind =
       charHeight: number;
       charCount: number;
       columns: number;
+    }
+  | {
+      kind: 'screen';
+      columns: number;
+      rows: number;
+      charsetId?: string;
     };
 
 export interface GraphicJson {
   name: string;
-  kind: 'sprite' | 'charset';
+  kind: 'sprite' | 'charset' | 'screen';
   width: number;
   height: number;
   char_width?: number;
   char_height?: number;
   char_count?: number;
   columns?: number;
+  screen_columns?: number;
+  screen_rows?: number;
+  charset_id?: string;
   depth: number;
   bpp?: number;
   pixel_mode: 'hires' | 'wide';
@@ -73,6 +82,8 @@ export interface GraphicJson {
   slots: number[];
   transparent_slot: number | null;
   pixels: string | string[] | number[];
+  screen_chars?: number[];
+  screen_colors?: number[];
 }
 
 export class Graphic {
@@ -86,6 +97,8 @@ export class Graphic {
   slots: number[];
   transparentSlot: number | null;
   pixels: Uint8Array;
+  screenChars?: Uint16Array;
+  screenColors?: Uint8Array;
 
   constructor(
     name: string,
@@ -97,7 +110,9 @@ export class Graphic {
     palette: PaletteRef,
     slots: number[],
     transparentSlot: number | null,
-    pixels?: Uint8Array
+    pixels?: Uint8Array,
+    screenChars?: Uint16Array,
+    screenColors?: Uint8Array
   ) {
     this.name = name;
     this.kind = kind;
@@ -109,12 +124,34 @@ export class Graphic {
     this.slots = slots;
     this.transparentSlot = transparentSlot;
 
-    const totalPixels =
-      kind.kind === 'charset'
-        ? kind.columns * width * Math.ceil(kind.charCount / kind.columns) * height
-        : width * height;
+    if (kind.kind === 'screen') {
+      this.pixels = pixels ?? new Uint8Array(0);
+      const totalCells = kind.columns * kind.rows;
+      if (screenChars) {
+        this.screenChars = screenChars;
+      } else {
+        this.screenChars = new Uint16Array(totalCells);
+        this.screenChars.fill(32); // Default to ASCII 32 (space)
+      }
 
-    this.pixels = pixels ?? new Uint8Array(totalPixels);
+      if (screenColors) {
+        this.screenColors = screenColors;
+      } else {
+        this.screenColors = new Uint8Array(totalCells * depth);
+        for (let i = 0; i < totalCells; i++) {
+          for (let s = 0; s < depth; s++) {
+            this.screenColors[i * depth + s] = slots[s] ?? s;
+          }
+        }
+      }
+    } else {
+      const totalPixels =
+        kind.kind === 'charset'
+          ? kind.columns * width * Math.ceil(kind.charCount / kind.columns) * height
+          : width * height;
+
+      this.pixels = pixels ?? new Uint8Array(totalPixels);
+    }
   }
 
   static newSprite(
@@ -135,6 +172,28 @@ export class Graphic {
       { kind: 'builtin', id: DEFAULT_PALETTE_ID },
       slots,
       0
+    );
+  }
+
+  static newScreen(
+    name: string,
+    columns = 40,
+    rows = 25,
+    charsetId?: string,
+    depth: ColorDepth = 2,
+    pixelMode: PixelMode = 'hires'
+  ): Graphic {
+    const slots = Array.from({ length: depth }, (_, i) => i);
+    return new Graphic(
+      name,
+      { kind: 'screen', columns, rows, charsetId },
+      columns,
+      rows,
+      depth,
+      pixelMode,
+      { kind: 'builtin', id: DEFAULT_PALETTE_ID },
+      slots,
+      null
     );
   }
 
@@ -164,6 +223,139 @@ export class Graphic {
 
   isCharset(): boolean {
     return this.kind.kind === 'charset';
+  }
+
+  isScreen(): boolean {
+    return this.kind.kind === 'screen';
+  }
+
+  screenInfo(): { columns: number; rows: number; charsetId?: string } | null {
+    if (this.kind.kind === 'screen') {
+      return {
+        columns: this.kind.columns,
+        rows: this.kind.rows,
+        charsetId: this.kind.charsetId,
+      };
+    }
+    return null;
+  }
+
+  getScreenChar(col: number, row: number): number {
+    if (!this.isScreen() || !this.screenChars || this.kind.kind !== 'screen') return 0;
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows) return 0;
+    return this.screenChars[row * this.kind.columns + col];
+  }
+
+  setScreenChar(col: number, row: number, charIndex: number): boolean {
+    if (!this.isScreen() || !this.screenChars || this.kind.kind !== 'screen') return false;
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows) return false;
+    const idx = row * this.kind.columns + col;
+    const changed = this.screenChars[idx] !== charIndex;
+    this.screenChars[idx] = charIndex;
+    return changed;
+  }
+
+  getScreenCellColors(col: number, row: number): number[] {
+    if (!this.isScreen() || !this.screenColors || this.kind.kind !== 'screen') {
+      return Array.from({ length: this.depth }, (_, i) => this.slots[i] ?? i);
+    }
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows) {
+      return Array.from({ length: this.depth }, (_, i) => this.slots[i] ?? i);
+    }
+    const offset = (row * this.kind.columns + col) * this.depth;
+    const colors: number[] = [];
+    for (let s = 0; s < this.depth; s++) {
+      colors.push(this.screenColors[offset + s]);
+    }
+    return colors;
+  }
+
+  setScreenCellColors(col: number, row: number, colors: number[]): boolean {
+    if (!this.isScreen() || !this.screenColors || this.kind.kind !== 'screen') return false;
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows) return false;
+    const offset = (row * this.kind.columns + col) * this.depth;
+    let changed = false;
+    for (let s = 0; s < this.depth; s++) {
+      const val = colors[s] !== undefined ? colors[s] : (this.slots[s] ?? s);
+      if (this.screenColors[offset + s] !== val) {
+        this.screenColors[offset + s] = val;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  getScreenCellColor(col: number, row: number, slot: number): number {
+    if (!this.isScreen() || !this.screenColors || this.kind.kind !== 'screen') {
+      return this.slots[slot] ?? slot;
+    }
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows || slot < 0 || slot >= this.depth) {
+      return this.slots[slot] ?? slot;
+    }
+    return this.screenColors[(row * this.kind.columns + col) * this.depth + slot];
+  }
+
+  setScreenCellColor(col: number, row: number, slot: number, colorIdx: number): boolean {
+    if (!this.isScreen() || !this.screenColors || this.kind.kind !== 'screen') return false;
+    if (col < 0 || col >= this.kind.columns || row < 0 || row >= this.kind.rows || slot < 0 || slot >= this.depth) return false;
+    const idx = (row * this.kind.columns + col) * this.depth + slot;
+    const changed = this.screenColors[idx] !== colorIdx;
+    this.screenColors[idx] = colorIdx;
+    return changed;
+  }
+
+  clearScreen(charIndex = 32, defaultColors?: number[]): void {
+    if (!this.isScreen() || !this.screenChars || !this.screenColors || this.kind.kind !== 'screen') return;
+    this.screenChars.fill(charIndex);
+    const colors = defaultColors ?? this.slots;
+    const totalCells = this.kind.columns * this.kind.rows;
+    for (let i = 0; i < totalCells; i++) {
+      for (let s = 0; s < this.depth; s++) {
+        this.screenColors[i * this.depth + s] = colors[s] ?? s;
+      }
+    }
+  }
+
+  resizeScreen(newCols: number, newRows: number): void {
+    if (!this.isScreen() || this.kind.kind !== 'screen') return;
+    if (newCols <= 0 || newRows <= 0) return;
+    const oldCols = this.kind.columns;
+    const oldRows = this.kind.rows;
+    if (newCols === oldCols && newRows === oldRows) return;
+
+    const newChars = new Uint16Array(newCols * newRows);
+    newChars.fill(32);
+    const newColors = new Uint8Array(newCols * newRows * this.depth);
+    for (let i = 0; i < newCols * newRows; i++) {
+      for (let s = 0; s < this.depth; s++) {
+        newColors[i * this.depth + s] = this.slots[s] ?? s;
+      }
+    }
+
+    const copyCols = Math.min(oldCols, newCols);
+    const copyRows = Math.min(oldRows, newRows);
+
+    for (let r = 0; r < copyRows; r++) {
+      for (let c = 0; c < copyCols; c++) {
+        const oldCellIdx = r * oldCols + c;
+        const newCellIdx = r * newCols + c;
+        if (this.screenChars) {
+          newChars[newCellIdx] = this.screenChars[oldCellIdx];
+        }
+        if (this.screenColors) {
+          for (let s = 0; s < this.depth; s++) {
+            newColors[newCellIdx * this.depth + s] = this.screenColors[oldCellIdx * this.depth + s];
+          }
+        }
+      }
+    }
+
+    this.screenChars = newChars;
+    this.screenColors = newColors;
+    this.kind.columns = newCols;
+    this.kind.rows = newRows;
+    this.width = newCols;
+    this.height = newRows;
   }
 
   get bpp(): Bpp {
@@ -246,7 +438,7 @@ export class Graphic {
   }
 
   hasDrawnPixelsOutside(newWidth: number, newHeight: number): boolean {
-    if (this.isCharset()) return false;
+    if (this.isCharset() || this.isScreen()) return false;
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (x >= newWidth || y >= newHeight) {
@@ -262,6 +454,10 @@ export class Graphic {
   resize(newWidth: number, newHeight: number): void {
     if (this.isCharset()) {
       this.resizeCharset(newWidth, newHeight);
+      return;
+    }
+    if (this.isScreen()) {
+      this.resizeScreen(newWidth, newHeight);
       return;
     }
     if (newWidth <= 0 || newHeight <= 0 || (newWidth === this.width && newHeight === this.height)) {
@@ -321,6 +517,10 @@ export class Graphic {
   }
 
   clear(): boolean {
+    if (this.isScreen()) {
+      this.clearScreen();
+      return true;
+    }
     let changed = false;
     for (let i = 0; i < this.pixels.length; i++) {
       if (this.pixels[i] !== 0) {
@@ -471,6 +671,21 @@ export class Graphic {
           }
         }
       }
+    }
+
+    if (this.isScreen() && this.screenColors && this.kind.kind === 'screen') {
+      const totalCells = this.kind.columns * this.kind.rows;
+      const newScreenColors = new Uint8Array(totalCells * newDepth);
+      for (let i = 0; i < totalCells; i++) {
+        for (let s = 0; s < newDepth; s++) {
+          if (s < oldDepth) {
+            newScreenColors[i * newDepth + s] = this.screenColors[i * oldDepth + s];
+          } else {
+            newScreenColors[i * newDepth + s] = this.slots[s] ?? s;
+          }
+        }
+      }
+      this.screenColors = newScreenColors;
     }
   }
 
@@ -658,6 +873,22 @@ export class Graphic {
   }
 
   clone(): Graphic {
+    if (this.kind.kind === 'screen') {
+      return new Graphic(
+        this.name,
+        { ...this.kind },
+        this.width,
+        this.height,
+        this.depth,
+        this.pixelMode,
+        { ...this.palette },
+        [...this.slots],
+        this.transparentSlot,
+        new Uint8Array(0),
+        this.screenChars ? new Uint16Array(this.screenChars) : undefined,
+        this.screenColors ? new Uint8Array(this.screenColors) : undefined
+      );
+    }
     return new Graphic(
       this.name,
       this.kind.kind === 'charset' ? { ...this.kind } : { kind: 'sprite' },
@@ -689,7 +920,15 @@ export class Graphic {
       pixels: '',
     };
 
-    if (this.kind.kind === 'charset') {
+    if (this.kind.kind === 'screen') {
+      base.kind = 'screen';
+      base.screen_columns = this.kind.columns;
+      base.screen_rows = this.kind.rows;
+      base.charset_id = this.kind.charsetId;
+      base.screen_chars = Array.from(this.screenChars ?? []);
+      base.screen_colors = Array.from(this.screenColors ?? []);
+      base.pixels = '';
+    } else if (this.kind.kind === 'charset') {
       base.char_width = this.width;
       base.char_height = this.height;
       base.char_count = this.kind.charCount;
@@ -742,6 +981,17 @@ export class Graphic {
       };
       width = charWidth;
       height = charHeight;
+    } else if (json.kind === 'screen') {
+      const columns = json.screen_columns ?? json.width ?? 40;
+      const rows = json.screen_rows ?? json.height ?? 25;
+      kind = {
+        kind: 'screen',
+        columns,
+        rows,
+        charsetId: json.charset_id,
+      };
+      width = columns;
+      height = rows;
     } else {
       kind = { kind: 'sprite' };
     }
@@ -756,6 +1006,9 @@ export class Graphic {
     const pixelMode = json.pixel_mode ?? (json.pixel_aspect === '2:1' ? 'wide' : 'hires');
     const is256 = parsedDepth === 256;
 
+    const screenChars = json.screen_chars ? new Uint16Array(json.screen_chars) : undefined;
+    const screenColors = json.screen_colors ? new Uint8Array(json.screen_colors) : undefined;
+
     const graphic = new Graphic(
       json.name,
       kind,
@@ -765,8 +1018,15 @@ export class Graphic {
       pixelMode,
       paletteRef,
       json.slots ? [...json.slots] : [],
-      json.transparent_slot
+      json.transparent_slot,
+      undefined,
+      screenChars,
+      screenColors
     );
+
+    if (graphic.isScreen()) {
+      return graphic;
+    }
 
     if (typeof json.pixels === 'string') {
       if (is256 && json.pixels.length === graphic.pixels.length * 2) {

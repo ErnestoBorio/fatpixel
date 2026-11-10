@@ -54,6 +54,16 @@ export class Project {
     return this.palette(graphic.palette);
   }
 
+  findCharsetForScreen(screen: Graphic): Graphic | null {
+    if (!screen.isScreen()) return null;
+    const targetId = screen.kind.kind === 'screen' ? screen.kind.charsetId : undefined;
+    if (targetId) {
+      const found = this.graphics.find((g) => g.isCharset() && g.name === targetId);
+      if (found) return found;
+    }
+    return this.graphics.find((g) => g.isCharset()) ?? null;
+  }
+
   toJson(): string {
     const data: ProjectJson = {
       pixel_version: this.pixelVersion,

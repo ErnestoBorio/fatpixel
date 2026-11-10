@@ -27,9 +27,24 @@
     return `${bpp} bpp · ${aspect}`;
   });
 
+  let dimText = $derived.by(() => {
+    projectRevision;
+    if (graphic.isScreen()) {
+      const info = graphic.screenInfo();
+      return `${info?.columns ?? 40} × ${info?.rows ?? 25} chars · ${graphic.bpp}bpp (Screen)`;
+    }
+    return `${graphic.width} × ${graphic.height} (${modeStr})`;
+  });
+
   let hoverText = $derived.by(() => {
     if (!hoverPt) return '—';
     const { x, y } = hoverPt;
+    if (graphic.isScreen()) {
+      const charCode = graphic.getScreenChar(x, y);
+      const hex = charCode.toString(16).toUpperCase().padStart(2, '0');
+      const colors = graphic.getScreenCellColors(x, y);
+      return `Col: ${x}, Row: ${y} · Char #${charCode} ($${hex}) · Colors: [${Array.from(colors).join(', ')}]`;
+    }
     const isDirect = graphic.bpp === 8;
     if (graphic.isCharset()) {
       const v = graphic.getCharPixel(activeCharIndex, x, y) ?? 0;
@@ -46,7 +61,7 @@
 
 <div class="status-bar">
   <div class="left-section">
-    <span class="dim-text">{graphic.width} × {graphic.height} ({modeStr})</span>
+    <span class="dim-text">{dimText}</span>
     <span class="sep">|</span>
     <span class="zoom-text">zoom {zoom}×</span>
     <span class="sep">|</span>

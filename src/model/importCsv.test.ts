@@ -155,4 +155,35 @@ describe('importCsv', () => {
     expect(imported.get(0, 0)).toBe(1);
     expect(imported.get(23, 20)).toBe(3);
   });
+
+  it('exports and imports a Screen with # Fatpixel header, characters and cell colors', () => {
+    const screen = Graphic.newScreen('Title Screen', 4, 3, 'MyCharset', 2, 'hires');
+    screen.setScreenChar(0, 0, 65); // 'A'
+    screen.setScreenChar(1, 0, 66); // 'B'
+    screen.setScreenChar(3, 2, 90); // 'Z'
+    screen.setScreenCellColor(0, 0, 0, 0); // slot 0 = black
+    screen.setScreenCellColor(0, 0, 1, 1); // slot 1 = white
+    screen.setScreenCellColor(3, 2, 1, 7); // slot 1 = yellow
+
+    const csv = exportGraphicToCsv(screen);
+    expect(csv).toContain('# Fatpixel; screen; Title Screen; 4x3; 1bpp; 1:1; Commodore 64; charset: MyCharset');
+    expect(csv).toContain('# Characters');
+    expect(csv).toContain('# Cell Colors Slot 0');
+    expect(csv).toContain('# Cell Colors Slot 1');
+
+    const imported = parseCsvToGraphic(csv);
+    expect(imported.isScreen()).toBe(true);
+    expect(imported.name).toBe('Title Screen');
+    const info = imported.screenInfo();
+    expect(info?.columns).toBe(4);
+    expect(info?.rows).toBe(3);
+    expect(info?.charsetId).toBe('MyCharset');
+    expect(imported.getScreenChar(0, 0)).toBe(65);
+    expect(imported.getScreenChar(1, 0)).toBe(66);
+    expect(imported.getScreenChar(3, 2)).toBe(90);
+    expect(imported.getScreenCellColor(0, 0, 0)).toBe(0);
+    expect(imported.getScreenCellColor(0, 0, 1)).toBe(1);
+    expect(imported.getScreenCellColor(3, 2, 1)).toBe(7);
+  });
 });
+

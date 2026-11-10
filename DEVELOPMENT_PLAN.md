@@ -17,13 +17,14 @@ A lightweight, browser-based pixel art editor specifically built for retro graph
 
 ---
 
-## 2. Current Implementation Status (v0.6.0)
+## 2. Current Implementation Status (v0.7.0)
 
-- [x] **Data Model**: Sprites and Charsets with configurable dimensions (width, height, cell size `8×8`, `16×16`, etc.).
+- [x] **Data Model**: Sprites, Charsets, and Screens with configurable dimensions (width, height, cell size `8×8`, `16×16`, and character matrices `Columns × Rows`).
 - [x] **Bit Depths (BPP)**: 1, 2, 3, 4, and 8 bits per pixel.
 - [x] **Pixel Aspect Ratios**: 1:1 (square) and 2:1 (wide *fat pixels*).
 - [x] **Palettes**: 2, 4, 8, 16, 32, 64, 128, and 256 colors. Pre-loaded with C64 Pepto, Drean 64, ZX Spectrum, Amstrad CPC, MSX, VGA 256, Game Boy, NES, etc.
 - [x] **Drawing & Geometry**: Pencil, Line (Bresenham), Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate 90°, Flip H/V.
+- [x] **Screen Editing**: Character stamp tool (`T`), per-cell Color tool (`K`) across all slots, Eyedropper, character matrix status indicators.
 - [x] **Selection, Copy & Paste**: Marching ants marquee selection, floating movable paste layer, crosshair/4-way drag cursor, merge on Enter or tool switch, clipboard color/bpp matching.
 - [x] **macOS Pro App GUI Design**: Translucent frosted glass navigation, macOS segmented controls, tactile buttons, SF Pro typography, slim floating scrollbars, and floating HUD toolbars.
 - [x] **Navigation & Viewport**: Infinite zoom (1×–64×), pan, pixel grid toggle.
@@ -31,8 +32,9 @@ A lightweight, browser-based pixel art editor specifically built for retro graph
 - [x] **Current I/O**:
   - PNG Export (32bpp RGBA).
   - PNG Import (auto-adapts colors to 8bpp VGA sprite with nearest Euclidean RGB matching).
-  - CSV Export (prefixed with metadata header `# Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect>; <palette>`; decimal slot index per pixel; row-major for sprites; sequential ROM order by character for charsets: all scanlines for Char 0, then Char 1, etc.).
-  - CSV Import (reads `# Fatpixel; ...` header if present to auto-configure kind, name, size, bpp, aspect ratio, and palette; otherwise auto-detects standard 2D sprite grids, sequential ROM order charsets, and petscii.krissz.hu packed 1bpp byte charsets).
+  - Raw Binary (`.bin`) Export (Screen RAM and per-slot Color RAM for Screens, packed font ROM for Charsets, packed raster for Sprites).
+  - CSV Export (prefixed with metadata header `# Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect>; <palette>`; decimal slot index per pixel; row-major for sprites; sequential ROM order by character for charsets; matrix sections for screen characters and cell colors).
+  - CSV Import (reads `# Fatpixel; ...` header to auto-configure kind, name, size, bpp, aspect ratio, and palette; supports Screens, Sprites, Charsets, and petscii.krissz.hu charsets).
 
 ---
 

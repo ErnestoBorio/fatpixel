@@ -1767,6 +1767,51 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
     expect(canvasContainer?.classList.contains('tool-select-move')).toBe(false);
   });
+
+  it('creates and interacts with a Screen graphic without showing pixel coordinates', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Click "+ Screen" button in GraphicsPanel
+    const addButtons = target.querySelectorAll<HTMLButtonElement>('.add-btn');
+    const addScreenBtn = Array.from(addButtons).find((b) => b.textContent?.includes('+ Screen'));
+    expect(addScreenBtn).toBeDefined();
+    addScreenBtn?.click();
+    flushSync();
+
+    // Status bar dimension text must reflect Screen dimensions in character cells
+    const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
+    expect(statusDim?.textContent).toContain('40 × 25 chars');
+    expect(statusDim?.textContent).toContain('(Screen)');
+    expect(statusDim?.textContent).not.toContain('px');
+
+    // ToolsPanel should display Character and Cell Color tools
+    const toolButtons = target.querySelectorAll<HTMLButtonElement>('.tool-btn');
+    const charToolBtn = Array.from(toolButtons).find((b) => b.textContent?.includes('Character'));
+    const colorToolBtn = Array.from(toolButtons).find((b) => b.textContent?.includes('Cell Color'));
+    expect(charToolBtn).toBeDefined();
+    expect(colorToolBtn).toBeDefined();
+    expect(charToolBtn?.classList.contains('active')).toBe(true);
+
+    // Switch to Cell Color tool
+    colorToolBtn?.click();
+    flushSync();
+    expect(colorToolBtn?.classList.contains('active')).toBe(true);
+
+    // Change screen dimensions via dim-inputs
+    const dimInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .dim-inputs .num-input');
+    expect(dimInputs.length).toBeGreaterThanOrEqual(2);
+    dimInputs[0].value = '32';
+    dimInputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+    dimInputs[1].value = '24';
+    dimInputs[1].dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    expect(statusDim?.textContent).toContain('32 × 24 chars');
+  });
 });
+
 
 

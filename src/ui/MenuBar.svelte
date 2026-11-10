@@ -18,6 +18,7 @@
     onImportCsv,
     onExportPng,
     onExportCsv,
+    onExportBinary,
     onUndo,
     onRedo,
     onCopy,
@@ -29,6 +30,7 @@
     canInvert = true,
     onNewSprite,
     onNewCharset,
+    onNewScreen,
     onApplyPreset,
     onZoomIn,
     onZoomOut,
@@ -62,6 +64,7 @@
     onImportCsv?: () => void;
     onExportPng?: () => void;
     onExportCsv?: () => void;
+    onExportBinary?: () => void;
     onUndo?: () => void;
     onRedo?: () => void;
     onCopy?: () => void;
@@ -71,6 +74,7 @@
     onInvert?: () => void;
     onNewSprite?: () => void;
     onNewCharset?: () => void;
+    onNewScreen?: () => void;
     onApplyPreset?: (presetId: string) => void;
     onZoomIn?: () => void;
     onZoomOut?: () => void;
@@ -141,6 +145,9 @@
         </button>
         <button class="dropdown-item" onclick={() => { onExportCsv?.(); closeMenu(); }}>
           <span>Export CSV…</span>
+        </button>
+        <button class="dropdown-item" onclick={() => { onExportBinary?.(); closeMenu(); }}>
+          <span>Export Binary (.bin)…</span>
         </button>
       </div>
     {/if}
@@ -243,6 +250,9 @@
         </button>
         <button class="dropdown-item" onclick={() => { onNewCharset?.(); closeMenu(); }}>
           <span>New Charset</span>
+        </button>
+        <button class="dropdown-item" onclick={() => { onNewScreen?.(); closeMenu(); }}>
+          <span>New Screen</span>
         </button>
         <div class="dropdown-divider"></div>
         <div class="dropdown-section-title">Apply System Preset</div>

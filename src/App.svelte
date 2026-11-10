@@ -27,6 +27,7 @@
   import { readImageRgba, type DecodedImage } from './model/importPng';
   import { loadCsvGraphic } from './model/importCsv';
   import { exportGraphicToCsv } from './model/exportCsv';
+  import { exportGraphicBinary } from './model/exportBinary';
   import { isMac, getShortcuts } from './platform';
   import ImportModal from './ui/ImportModal.svelte';
 
@@ -120,6 +121,16 @@
     stateVersion;
     const g = project.graphics[activeGraphicIndex] ?? project.graphics[0];
     return g ? project.paletteOf(g) : defaultPalette();
+  });
+
+  $effect(() => {
+    if (activeGraphic?.isScreen()) {
+      if (tool !== 'char' && tool !== 'cellColor' && tool !== 'select' && tool !== 'fill' && tool !== 'eyedropper' && tool !== 'pan') {
+        tool = 'char';
+      }
+    } else if (tool === 'char' || tool === 'cellColor') {
+      tool = 'pencil';
+    }
   });
 
   let currentZoom = $derived(ZOOM_LEVELS[zoomIndex] ?? 16);
@@ -459,6 +470,17 @@
     URL.revokeObjectURL(url);
   }
 
+  function exportBinary() {
+    const bin = exportGraphicBinary(activeGraphic);
+    const blob = new Blob([bin.buffer as ArrayBuffer], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeGraphic.name.toLowerCase().replace(/\s+/g, '_')}.bin`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function addSprite() {
     pushHistorySnapshot();
     const name = `sprite ${project.graphics.length + 1}`;
@@ -473,6 +495,22 @@
     const name = `charset ${project.graphics.length + 1}`;
     project.graphics = [...project.graphics, Graphic.newCharset(name, 8, 8, 256, 16)];
     activeGraphicIndex = project.graphics.length - 1;
+    notifyGraphicChange();
+    canvasRef?.fitToWindow();
+  }
+
+  function addScreen() {
+    pushHistorySnapshot();
+    let charset = project.graphics.find((g) => g.isCharset());
+    if (!charset) {
+      charset = Graphic.newCharset('charset 1', 8, 8, 256, 16);
+      project.graphics = [...project.graphics, charset];
+    }
+    const name = `screen ${project.graphics.length + 1}`;
+    const screen = Graphic.newScreen(name, 40, 25, charset.name, charset.depth, charset.pixelMode);
+    project.graphics = [...project.graphics, screen];
+    activeGraphicIndex = project.graphics.length - 1;
+    tool = 'char';
     notifyGraphicChange();
     canvasRef?.fitToWindow();
   }
@@ -835,6 +873,10 @@
         case 'M': tool = 'select'; break;
         case 'b':
         case 'B': tool = 'pencil'; break;
+        case 't':
+        case 'T': tool = 'char'; break;
+        case 'k':
+        case 'K': tool = 'cellColor'; break;
         case 'l':
         case 'L': tool = 'line'; break;
         case 'r':
@@ -960,6 +1002,7 @@
     onImportCsv={importCsv}
     onExportPng={exportPng}
     onExportCsv={exportCsv}
+    onExportBinary={exportBinary}
     onUndo={handleUndo}
     onRedo={handleRedo}
     onCopy={handleCopy}
@@ -969,6 +1012,7 @@
     onInvert={handleInvert}
     onNewSprite={addSprite}
     onNewCharset={addCharset}
+    onNewScreen={addScreen}
     onApplyPreset={handleApplyPreset}
     onZoomIn={() => canvasRef?.zoomIn()}
     onZoomOut={() => canvasRef?.zoomOut()}
@@ -1015,6 +1059,7 @@
         bind:brushSize
         bind:fillMode
         canInvert={activeGraphic.depth === 2}
+        isScreen={activeGraphic?.isScreen() ?? false}
         onClear={handleClear}
         onInvert={handleInvert}
         onShift={handleShift}
@@ -1028,6 +1073,7 @@
     <main class="canvas-area">
       <Canvas
         bind:this={canvasRef}
+        {project}
         graphic={activeGraphic}
         palette={activePalette}
         projectRevision={stateVersion}
@@ -1099,6 +1145,7 @@
           onGraphicChange={notifyGraphicChange}
           onAddSprite={addSprite}
           onAddCharset={addCharset}
+          onAddScreen={addScreen}
           onDuplicateGraphic={duplicateGraphic}
           onDeleteGraphic={deleteGraphic}
           onReorderGraphics={reorderGraphics}

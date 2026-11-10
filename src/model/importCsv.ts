@@ -15,19 +15,20 @@ export interface CsvImportOptions {
 }
 
 export interface FatpixelCsvHeader {
-  kind: 'charset' | 'sprite';
+  kind: 'charset' | 'sprite' | 'screen';
   name: string;
   width: number;
   height: number;
   bpp: Bpp;
   pixelAspectRatio: PixelAspectRatio;
   paletteId: string;
+  charsetId?: string;
 }
 
 /**
  * Parses the `# Fatpixel; ...` metadata header line if present.
  * Format:
- * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>
+ * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>[; charset: <charset_name>]
  */
 export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
   const trimmed = line.trim();
@@ -39,12 +40,14 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
     return null;
   }
 
-  const kind = parts[1].toLowerCase() === 'charset' ? 'charset' : 'sprite';
+  const rawKind = parts[1].toLowerCase();
+  const kind: 'charset' | 'sprite' | 'screen' =
+    rawKind === 'screen' ? 'screen' : rawKind === 'charset' ? 'charset' : 'sprite';
   const name = parts[2] || 'imported_graphic';
 
   const sizeParts = parts[3].toLowerCase().split('x');
-  const width = parseInt(sizeParts[0], 10) || 8;
-  const height = parseInt(sizeParts[1], 10) || width;
+  const width = parseInt(sizeParts[0], 10) || (kind === 'screen' ? 40 : 8);
+  const height = parseInt(sizeParts[1], 10) || (kind === 'screen' ? 25 : width);
 
   const bppNum = parseInt(parts[4].replace(/bpp/i, ''), 10);
   const bpp: Bpp = ([1, 2, 3, 4, 8].includes(bppNum) ? bppNum : 1) as Bpp;
@@ -59,6 +62,14 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
     );
   const paletteId = foundPal ? foundPal.id : DEFAULT_PALETTE_ID;
 
+  let charsetId: string | undefined;
+  if (parts.length >= 8) {
+    const csPart = parts[7].trim();
+    if (csPart.toLowerCase().startsWith('charset:')) {
+      charsetId = csPart.substring(8).trim();
+    }
+  }
+
   return {
     kind,
     name,
@@ -67,11 +78,12 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
     bpp,
     pixelAspectRatio,
     paletteId,
+    charsetId,
   };
 }
 
 /**
- * Parses a FatPixel CSV file into a Graphic (Sprite or Charset).
+ * Parses a FatPixel CSV file into a Graphic (Sprite, Charset, or Screen).
  *
  * Strictly requires the standard FatPixel metadata header:
  * `# Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>`
@@ -106,6 +118,73 @@ export function parseCsvToGraphic(
     );
   }
 
+  const name = options?.name ?? header.name;
+  const bpp = options?.bpp ?? header.bpp;
+  const depth = depthFromBpp(bpp);
+  const aspect = options?.pixelAspectRatio ?? header.pixelAspectRatio;
+  const paletteId = options?.paletteId ?? header.paletteId;
+  const slots = Array.from({ length: depth }, (_, i) => i);
+
+  if (header.kind === 'screen') {
+    const cols = header.width;
+    const rows = header.height;
+    const pixelMode: PixelMode = aspect === '2:1' ? 'wide' : 'hires';
+    const screen = Graphic.newScreen(name, cols, rows, header.charsetId, depth, pixelMode);
+    screen.palette = { kind: 'builtin', id: paletteId };
+    screen.pixelAspectRatio = aspect;
+    screen.slots = slots;
+
+    let currentSection: 'chars' | number = 'chars';
+    let sectionRow = 0;
+
+    for (const line of allLines) {
+      if (line.toLowerCase().startsWith('# fatpixel;')) continue;
+      if (line.startsWith('#')) {
+        const lower = line.toLowerCase();
+        if (lower.includes('characters')) {
+          currentSection = 'chars';
+          sectionRow = 0;
+        } else {
+          const match = lower.match(/cell colors slot (\d+)/);
+          if (match) {
+            currentSection = parseInt(match[1], 10);
+            sectionRow = 0;
+          }
+        }
+        continue;
+      }
+
+      const parts = line
+        .split(',')
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0);
+      if (parts.length === 0) continue;
+      const rowVals = parts.map((v) => {
+        const n = parseInt(v, 10);
+        return isNaN(n) ? 0 : Math.max(0, n);
+      });
+
+      if (currentSection === 'chars') {
+        if (sectionRow < rows) {
+          for (let c = 0; c < Math.min(cols, rowVals.length); c++) {
+            screen.setScreenChar(c, sectionRow, rowVals[c]);
+          }
+          sectionRow++;
+        }
+      } else if (typeof currentSection === 'number') {
+        const slot = currentSection;
+        if (sectionRow < rows && slot < depth) {
+          for (let c = 0; c < Math.min(cols, rowVals.length); c++) {
+            screen.setScreenCellColor(c, sectionRow, slot, rowVals[c]);
+          }
+          sectionRow++;
+        }
+      }
+    }
+
+    return screen;
+  }
+
   // Filter data lines (skipping comments)
   const dataLines = allLines.filter((l) => !l.startsWith('#'));
   if (dataLines.length === 0) {
@@ -132,13 +211,6 @@ export function parseCsvToGraphic(
 
   const numRows = rawRows.length;
   const numCols = rawRows[0].length;
-
-  const name = options?.name ?? header.name;
-  const bpp = options?.bpp ?? header.bpp;
-  const depth = depthFromBpp(bpp);
-  const aspect = options?.pixelAspectRatio ?? header.pixelAspectRatio;
-  const paletteId = options?.paletteId ?? header.paletteId;
-  const slots = Array.from({ length: depth }, (_, i) => i);
 
   if (header.kind === 'charset') {
     const charWidth = header.width;

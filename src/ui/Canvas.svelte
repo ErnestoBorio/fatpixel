@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Graphic } from '../model/graphic';
   import type { Palette } from '../model/palette';
+  import type { Project } from '../model/project';
   import type { ToolType } from '../tools';
   import {
     linePoints,
@@ -19,6 +20,7 @@
   import { getCharsetCodeInfo } from '../model/charsetCodes';
 
   let {
+    project,
     graphic,
     palette,
     projectRevision = 0,
@@ -39,6 +41,7 @@
     onHoverChange,
     onClear,
   } = $props<{
+    project?: Project;
     graphic: Graphic;
     palette: Palette;
     projectRevision?: number;
@@ -188,17 +191,51 @@
   });
 
   let isCharset = $derived(graphic.isCharset());
-  let charsetInfo = $derived(graphic.charsetInfo());
+  let isScreen = $derived(graphic.isScreen());
+  let screenInfo = $derived(graphic.screenInfo());
+  let linkedCharset = $derived(
+    project && isScreen ? project.findCharsetForScreen(graphic) : null
+  );
+  let activeCharsetGraphic = $derived(
+    isCharset ? graphic : (isScreen ? linkedCharset : null)
+  );
+  let effectiveCharsetInfo = $derived(activeCharsetGraphic?.charsetInfo() ?? null);
+  let charsetInfo = $derived(effectiveCharsetInfo);
+
+  let cellCharWidth = $derived(effectiveCharsetInfo?.charWidth ?? (linkedCharset?.width ?? 8));
+  let cellCharHeight = $derived(effectiveCharsetInfo?.charHeight ?? (linkedCharset?.height ?? 8));
+  let cellCharAspect = $derived(
+    linkedCharset
+      ? (linkedCharset.pixelAspectRatio === '2:1' || linkedCharset.pixelMode === 'wide' ? 2.0 : 1.0)
+      : (graphic.pixelAspectRatio === '2:1' || graphic.pixelMode === 'wide' ? 2.0 : 1.0)
+  );
+
   let inspectedCharIndex = $derived(
     sheetHoverChar !== null ? sheetHoverChar : activeCharIndex
   );
   let charCodes = $derived(getCharsetCodeInfo(inspectedCharIndex));
 
-  // Active draw bounds: 8x8 for character editing, graphic.width x graphic.height for sprite
-  let drawWidth = $derived(isCharset ? (charsetInfo?.charWidth ?? 8) : graphicWidth);
-  let drawHeight = $derived(isCharset ? (charsetInfo?.charHeight ?? 8) : graphicHeight);
-  let drawAspect = $derived(graphic.pixelAspectRatio === '2:1' ? 2.0 : 1.0);
-  let isWide = $derived(graphic.pixelAspectRatio === '2:1' || graphic.pixelMode === 'wide');
+  // Active draw bounds:
+  let drawWidth = $derived(
+    isScreen
+      ? (screenInfo?.columns ?? 40) * cellCharWidth
+      : (isCharset ? (charsetInfo?.charWidth ?? 8) : graphicWidth)
+  );
+  let drawHeight = $derived(
+    isScreen
+      ? (screenInfo?.rows ?? 25) * cellCharHeight
+      : (isCharset ? (charsetInfo?.charHeight ?? 8) : graphicHeight)
+  );
+  let drawAspect = $derived(
+    isScreen
+      ? cellCharAspect
+      : (graphic.pixelAspectRatio === '2:1' ? 2.0 : 1.0)
+  );
+  let isWide = $derived(
+    isScreen
+      ? cellCharAspect === 2.0
+      : (graphic.pixelAspectRatio === '2:1' || graphic.pixelMode === 'wide')
+  );
   let isDirect = $derived(
     graphic.depth === 256 ||
       graphic.bpp === 8 ||
@@ -360,7 +397,7 @@
     panOffsetY = 0;
     let sidePanelW = 0;
     if (showFloatingPanel && containerElem.clientWidth >= 900) {
-      sidePanelW = isCharset ? 310 : 250;
+      sidePanelW = (isCharset || isScreen) ? 310 : 250;
     }
     const cw = Math.max(100, containerElem.clientWidth - sidePanelW - 30);
     const ch = Math.max(100, containerElem.clientHeight - 80);
@@ -375,8 +412,9 @@
         break;
       }
     }
-    // For sprites, default to a centered zoom (16x default) instead of zooming in excessively
-    zoomIndex = Math.min(bestIdx, isCharset ? 9 : 7);
+    // For screens, fit comfortably to container (up to 4x, bestIdx)
+    const maxZoomCap = isScreen ? Math.min(bestIdx, 4) : (isCharset ? 9 : 7);
+    zoomIndex = Math.min(bestIdx, maxZoomCap);
     recalculateOffsets();
     redraw();
   }
@@ -391,8 +429,8 @@
 
     // Account for side panel on the right only if shown AND container has enough room
     let sidePanelW = 0;
-    if (showFloatingPanel && containerElem.clientWidth >= (imgW + (isCharset ? 310 : 250) + 50)) {
-      sidePanelW = isCharset ? 310 : 250;
+    if (showFloatingPanel && containerElem.clientWidth >= (imgW + ((isCharset || isScreen) ? 310 : 250) + 50)) {
+      sidePanelW = (isCharset || isScreen) ? 310 : 250;
     }
     const availableW = containerElem.clientWidth - sidePanelW;
     offsetX = Math.round((availableW - imgW) / 2) + panOffsetX;
@@ -420,6 +458,14 @@
     const zoom = ZOOM_LEVELS[zoomIndex];
     const pxW = zoom * drawAspect;
     const pxH = zoom;
+    if (isScreen) {
+      const cellW = cellCharWidth * pxW;
+      const cellH = cellCharHeight * pxH;
+      return {
+        x: Math.floor((sx - offsetX) / cellW),
+        y: Math.floor((sy - offsetY) / cellH),
+      };
+    }
     return {
       x: Math.floor((sx - offsetX) / pxW),
       y: Math.floor((sy - offsetY) / pxH),
@@ -427,6 +473,11 @@
   }
 
   function inDrawBounds(x: number, y: number): boolean {
+    if (isScreen) {
+      const cols = screenInfo?.columns ?? 40;
+      const rows = screenInfo?.rows ?? 25;
+      return x >= 0 && y >= 0 && x < cols && y < rows;
+    }
     return x >= 0 && y >= 0 && x < drawWidth && y < drawHeight;
   }
 
@@ -473,7 +524,7 @@
 
   export function redraw() {
     redrawMainCanvas();
-    if (isCharset) {
+    if (isCharset || isScreen) {
       redrawSheetCanvas();
       redrawTilePreview();
     } else {
@@ -511,7 +562,108 @@
     ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
     ctx.fillRect(offsetX, offsetY, imgW, imgH);
 
-    // Render pixels
+    if (isScreen) {
+      const cols = screenInfo?.columns ?? 40;
+      const rows = screenInfo?.rows ?? 25;
+      const cw = cellCharWidth;
+      const ch = cellCharHeight;
+      const cellW = cw * pxW;
+      const cellH = ch * pxH;
+
+      const cs = linkedCharset;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const charCode = graphic.getScreenChar(c, r);
+          const cellColors = graphic.getScreenCellColors(c, r);
+          const cellX = offsetX + c * cellW;
+          const cellY = offsetY + r * cellH;
+
+          // Fill cell background (slot 0)
+          const bgColIdx = cellColors[0] ?? 0;
+          const bgCol = palette.colors[bgColIdx] ?? bg;
+          ctx.fillStyle = `rgb(${bgCol.r},${bgCol.g},${bgCol.b})`;
+          ctx.fillRect(cellX, cellY, cellW, cellH);
+
+          if (cs) {
+            for (let cy = 0; cy < ch; cy++) {
+              for (let cx = 0; cx < cw; cx++) {
+                const pixelSlot = cs.getCharPixel(charCode, cx, cy) ?? 0;
+                if (pixelSlot === 0) continue;
+                const colIdx = cellColors[pixelSlot] ?? bgColIdx;
+                const col = palette.colors[colIdx] ?? bgCol;
+                ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+                ctx.fillRect(cellX + cx * pxW, cellY + cy * pxH, pxW, pxH);
+              }
+            }
+          }
+        }
+      }
+
+      // Cell Grid (draw grid between character cells if showGrid)
+      if (showGrid) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'difference';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < cols; c++) {
+          const sx = Math.floor(offsetX + c * cellW) + 0.5;
+          ctx.moveTo(sx, offsetY);
+          ctx.lineTo(sx, offsetY + imgH);
+        }
+        for (let r = 1; r < rows; r++) {
+          const sy = Math.floor(offsetY + r * cellH) + 0.5;
+          ctx.moveTo(offsetX, sy);
+          ctx.lineTo(offsetX + imgW, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Border around screen
+      ctx.strokeStyle = 'rgba(80, 180, 255, 0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(offsetX - 0.5, offsetY - 0.5, imgW + 1, imgH + 1);
+
+      // Marching Ants for selection or floating paste layer
+      const activeBox = floatingPaste
+        ? { x: floatingPaste.x, y: floatingPaste.y, w: floatingPaste.width, h: floatingPaste.height }
+        : selectionRect;
+
+      if (activeBox) {
+        const rx = offsetX + activeBox.x * cellW;
+        const ry = offsetY + activeBox.y * cellH;
+        const rw = activeBox.w * cellW;
+        const rh = activeBox.h * cellH;
+
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.lineDashOffset = -marchOffset;
+        ctx.strokeStyle = '#000000';
+        ctx.strokeRect(rx - 0.5, ry - 0.5, rw + 1, rh + 1);
+        ctx.lineDashOffset = -marchOffset + 5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeRect(rx - 0.5, ry - 0.5, rw + 1, rh + 1);
+        ctx.restore();
+      }
+
+      // Hover footprint for cell
+      if (
+        hoverPt &&
+        inDrawBounds(hoverPt.x, hoverPt.y) &&
+        !isPanning &&
+        effectiveTool !== 'pan'
+      ) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(offsetX + hoverPt.x * cellW, offsetY + hoverPt.y * cellH, cellW, cellH);
+      }
+
+      return;
+    }
+
+    // Render pixels for Sprite or Charset
     for (let y = 0; y < drawHeight; y++) {
       for (let x = 0; x < drawWidth; x++) {
         const val = getPixelVal(x, y);
@@ -630,7 +782,8 @@
   }
 
   function redrawSheetCanvas() {
-    if (!sheetCanvasElem || !isCharset || !charsetInfo) return;
+    const cs = activeCharsetGraphic;
+    if (!sheetCanvasElem || !cs || !charsetInfo) return;
 
     const { charWidth, charHeight, charCount, columns } = charsetInfo;
     const wide = isWide;
@@ -658,7 +811,7 @@
     ctx.fillStyle = '#262833';
     ctx.fillRect(0, 0, totalW, totalH);
 
-    const bgRgb = slotColor(graphic, palette, 0);
+    const bgRgb = slotColor(cs, palette, 0);
 
     for (let c = 0; c < charCount; c++) {
       const col = c % sheetCols;
@@ -673,9 +826,9 @@
       // Render character pixels
       for (let ly = 0; ly < charHeight; ly++) {
         for (let lx = 0; lx < charWidth; lx++) {
-          const val = graphic.getCharPixel(c, lx, ly);
-          if (val === null || val === 0 || graphic.transparentSlot === val) continue;
-          const colRgb = slotColor(graphic, palette, val);
+          const val = cs.getCharPixel(c, lx, ly);
+          if (val === null || val === 0 || cs.transparentSlot === val) continue;
+          const colRgb = slotColor(cs, palette, val);
           ctx.fillStyle = `rgb(${colRgb.r},${colRgb.g},${colRgb.b})`;
           ctx.fillRect(cx + lx * pixelW, cy + ly * pixelH, pixelW, pixelH);
         }
@@ -705,19 +858,20 @@
   }
 
   function redrawTilePreview() {
-    if (!isCharset || !charsetInfo) return;
+    const cs = activeCharsetGraphic;
+    if (!cs || !charsetInfo) return;
 
     const { charWidth, charHeight } = charsetInfo;
     const aspect = isWide ? 2 : 1;
     const tileScale = 2;
 
-    const bg = slotColor(graphic, palette, 0);
+    const bg = slotColor(cs, palette, 0);
 
     // Cache current character's pixels
     const charPixels = new Array(charWidth * charHeight);
     for (let ly = 0; ly < charHeight; ly++) {
       for (let lx = 0; lx < charWidth; lx++) {
-        charPixels[ly * charWidth + lx] = graphic.getCharPixel(activeCharIndex, lx, ly);
+        charPixels[ly * charWidth + lx] = cs.getCharPixel(activeCharIndex, lx, ly);
       }
     }
 
@@ -749,8 +903,8 @@
         for (let ly = 0; ly < charHeight; ly++) {
           for (let lx = 0; lx < charWidth; lx++) {
             const val = charPixels[ly * charWidth + lx];
-            if (val === null || val === 0 || graphic.transparentSlot === val) continue;
-            const col = slotColor(graphic, palette, val);
+            if (val === null || val === 0 || cs.transparentSlot === val) continue;
+            const col = slotColor(cs, palette, val);
             charCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             charCtx.fillRect(
               lx * aspect * tileScale,
@@ -791,8 +945,8 @@
             for (let ly = 0; ly < charHeight; ly++) {
               for (let lx = 0; lx < charWidth; lx++) {
                 const val = charPixels[ly * charWidth + lx];
-                if (val === null || val === 0 || graphic.transparentSlot === val) continue;
-                const col = slotColor(graphic, palette, val);
+                if (val === null || val === 0 || cs.transparentSlot === val) continue;
+                const col = slotColor(cs, palette, val);
                 ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
                 ctx.fillRect(
                   originX + lx * aspect * tileScale,
@@ -809,7 +963,7 @@
   }
 
   function redrawSpritePreviews() {
-    if (isCharset) return;
+    if (isCharset || isScreen) return;
 
     const w = graphic.width;
     const h = graphic.height;
@@ -983,6 +1137,87 @@
       return;
     }
 
+    if (isScreen) {
+      if (effectiveTool === 'eyedropper') {
+        const charCode = graphic.getScreenChar(pt.x, pt.y);
+        activeCharIndex = charCode;
+        primary = graphic.getScreenCellColor(pt.x, pt.y, 1);
+        secondary = graphic.getScreenCellColor(pt.x, pt.y, 0);
+        return;
+      }
+
+      if (effectiveTool === 'char') {
+        pushHistory();
+        isPainting = true;
+        lastPaintPt = pt;
+        graphic.setScreenChar(pt.x, pt.y, activeCharIndex);
+        onPixelChange?.();
+        redraw();
+        return;
+      }
+
+      if (effectiveTool === 'cellColor') {
+        pushHistory();
+        isPainting = true;
+        lastPaintPt = pt;
+        const isRight = e.button === 2;
+        paintValue = isRight ? secondary : primary;
+        const slot = isRight ? 0 : 1;
+        graphic.setScreenCellColor(pt.x, pt.y, slot, paintValue);
+        onPixelChange?.();
+        redraw();
+        return;
+      }
+
+      if (effectiveTool === 'fill') {
+        pushHistory();
+        const cols = screenInfo?.columns ?? 40;
+        const rows = screenInfo?.rows ?? 25;
+        const isFillingChar = tool === 'char';
+        const isRight = e.button === 2;
+        const slot = isRight ? 0 : 1;
+        const fillColor = isRight ? secondary : primary;
+        const targetChar = graphic.getScreenChar(pt.x, pt.y);
+        const targetColor = graphic.getScreenCellColor(pt.x, pt.y, slot);
+
+        const visited = new Uint8Array(cols * rows);
+        const queue: Point[] = [pt];
+        visited[pt.y * cols + pt.x] = 1;
+
+        while (queue.length > 0) {
+          const cur = queue.pop()!;
+          if (isFillingChar) {
+            graphic.setScreenChar(cur.x, cur.y, activeCharIndex);
+          } else {
+            graphic.setScreenCellColor(cur.x, cur.y, slot, fillColor);
+          }
+          const neighbors = [
+            { x: cur.x + 1, y: cur.y },
+            { x: cur.x - 1, y: cur.y },
+            { x: cur.x, y: cur.y + 1 },
+            { x: cur.x, y: cur.y - 1 },
+          ];
+          for (const n of neighbors) {
+            if (n.x >= 0 && n.x < cols && n.y >= 0 && n.y < rows) {
+              const idx = n.y * cols + n.x;
+              if (!visited[idx]) {
+                const match = isFillingChar
+                  ? graphic.getScreenChar(n.x, n.y) === targetChar
+                  : graphic.getScreenCellColor(n.x, n.y, slot) === targetColor;
+                if (match) {
+                  visited[idx] = 1;
+                  queue.push(n);
+                }
+              }
+            }
+          }
+        }
+        onPixelChange?.();
+        redraw();
+        return;
+      }
+    }
+
     if (effectiveTool === 'eyedropper') {
       const val = getPixelVal(pt.x, pt.y);
       if (val !== null) {
@@ -1113,6 +1348,22 @@
       return;
     }
 
+    if (isPainting && isScreen) {
+      if (inDrawBounds(pt.x, pt.y)) {
+        if (effectiveTool === 'char') {
+          graphic.setScreenChar(pt.x, pt.y, activeCharIndex);
+          onPixelChange?.();
+          redraw();
+        } else if (effectiveTool === 'cellColor') {
+          const slot = paintValue === secondary ? 0 : 1;
+          graphic.setScreenCellColor(pt.x, pt.y, slot, paintValue);
+          onPixelChange?.();
+          redraw();
+        }
+      }
+      return;
+    }
+
     if (isPainting && dragShapeStart) {
       updateShapePreview(pt);
       return;
@@ -1151,6 +1402,15 @@
       redraw();
     }
     const wasPainting = isPainting;
+    if (isPainting && isScreen) {
+      isPainting = false;
+      lastPaintPt = null;
+      redraw();
+      if (wasPainting) {
+        onStrokeEnd?.();
+      }
+      return;
+    }
     if (isPainting && dragShapeStart && previewPoints.length > 0) {
       pushHistory();
       applyStrokePoints(previewPoints, paintValue);
@@ -1440,12 +1700,14 @@
       </div>
       <button class="nav-btn" onclick={nextChar} disabled={activeCharIndex >= (charsetInfo?.charCount ?? 256) - 1} title="Next Character">▶</button>
     </div>
+  {/if}
 
-    <!-- 256 Character Sheet View (docked on right) -->
+  <!-- 256 Character Sheet View (docked on right for Charset and Screen) -->
+  {#if isCharset || isScreen}
     {#if showFloatingPanel}
       <div class="charset-sheet-panel">
         <div class="sheet-header">
-          <span class="sheet-title">256-Char Sheet</span>
+          <span class="sheet-title">{isScreen ? 'Characters' : '256-Char Sheet'}</span>
           <div class="sheet-actions">
             <button
               type="button"
@@ -1498,12 +1760,12 @@
         onclick={() => { showFloatingPanel = true; recalculateOffsets(); redraw(); }}
         title="Open 256-Char Sheet View"
       >
-        🔤 256-Char Sheet ▾
+        🔤 {isScreen ? 'Characters' : '256-Char Sheet'} ▾
       </button>
     {/if}
   {/if}
 
-  {#if !isCharset}
+  {#if !isCharset && !isScreen}
     {#if showFloatingPanel}
       <!-- Sprite Preview Panel (1x and 2x zoom views) -->
       <div class="sprite-preview-panel">
