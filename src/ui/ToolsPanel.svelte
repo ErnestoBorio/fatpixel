@@ -152,7 +152,7 @@
       onclick={() => onClear?.()}
       title={isCharset ? 'Clear active character (Delete / Backspace)' : 'Clear entire graphic'}
     >
-      🗑 {isCharset ? 'Clear Character' : 'Clear Graphic'}
+      🗑 Clear Graphic
     </button>
     <button
       class="action-btn"

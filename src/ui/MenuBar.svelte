@@ -202,7 +202,7 @@
           class="dropdown-item"
           onclick={() => { onClear?.(); closeMenu(); }}
         >
-          <span>{isCharset ? 'Clear Character' : 'Clear Graphic'}</span>
+          <span>Clear Graphic</span>
           {#if isCharset}
             <span class="shortcut">{shortcuts.clear}</span>
           {/if}

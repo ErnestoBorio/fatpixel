@@ -1706,19 +1706,19 @@ describe('App Graphic actions and mode switching', () => {
     addCharsetBtn?.click();
     flushSync();
 
-    // Edit menu on Charset displays Clear Character and Delete / Backspace
+    // Edit menu on Charset displays Clear Graphic and Delete / Backspace
     editMenuBtn?.click();
     flushSync();
     const dropdownCharset = target.querySelector('.dropdown');
-    expect(dropdownCharset?.textContent).toContain('Clear Character');
+    expect(dropdownCharset?.textContent).toContain('Clear Graphic');
     expect(dropdownCharset?.textContent).toContain('Delete / Backspace');
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flushSync();
 
-    // ToolsPanel on Charset displays Clear Character
+    // ToolsPanel on Charset displays Clear Graphic
     const clearBtn = target.querySelector<HTMLButtonElement>('.action-buttons .action-btn');
-    expect(clearBtn?.textContent).toContain('Clear Character');
+    expect(clearBtn?.textContent).toContain('Clear Graphic');
 
     // 4. Press Delete and Backspace on Charset: works for active character
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
