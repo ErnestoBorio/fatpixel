@@ -730,11 +730,11 @@ describe('App Graphic actions and mode switching', () => {
     expect(sheetHeader?.textContent).not.toContain('1px grid');
     expect(sheetHeader?.textContent).not.toContain('Char #');
 
-    // Verify single character preview canvas exists to the left of the 5x5 tiling preview
+    // Verify single character preview canvas exists with background padding around glyph (8x8 char + 2px pad on all sides at 2x: 12 * 2 = 24)
     const charCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.char-preview-canvas');
     expect(charCanvas).not.toBeNull();
-    expect(charCanvas?.width).toBe(16);
-    expect(charCanvas?.height).toBe(16);
+    expect(charCanvas?.width).toBe(24);
+    expect(charCanvas?.height).toBe(24);
 
     // Verify canvas exists with 5x5 matrix dimensions (8x8 char at 2x scale: 5 * 8 * 2 = 80, 5 * 8 * 2 = 80)
     const tileCanvas = tilePreviewSection?.querySelector<HTMLCanvasElement>('canvas.tile-preview-canvas');
@@ -1768,8 +1768,9 @@ describe('App Graphic actions and mode switching', () => {
     expect(charCanvas).not.toBeNull();
     expect(tileCanvas).not.toBeNull();
     expect(charCanvas!.compareDocumentPosition(tileCanvas!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(charCanvas?.width).toBe(16);
-    expect(charCanvas?.height).toBe(16);
+    // (8x8 char with 2px background padding on each side at 2x scale = 12 * 2 = 24)
+    expect(charCanvas?.width).toBe(24);
+    expect(charCanvas?.height).toBe(24);
     expect(tileCanvas?.width).toBe(80);
     expect(tileCanvas?.height).toBe(80);
 

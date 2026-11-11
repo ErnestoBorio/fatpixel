@@ -1067,8 +1067,11 @@
 
     // 1. Single character preview (to the left of the tiling view)
     if (charCanvasElem) {
-      const charW = charWidth * aspect * tileScale;
-      const charH = charHeight * tileScale;
+      const charPad = 2; // Background padding in character pixels around the glyph
+      const padX = charPad * aspect * tileScale;
+      const padY = charPad * tileScale;
+      const charW = (charWidth + charPad * 2) * aspect * tileScale;
+      const charH = (charHeight + charPad * 2) * tileScale;
       if (charCanvasElem.width !== charW || charCanvasElem.height !== charH) {
         charCanvasElem.width = charW;
         charCanvasElem.height = charH;
@@ -1095,8 +1098,8 @@
             }
             charCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             charCtx.fillRect(
-              lx * aspect * tileScale,
-              ly * tileScale,
+              padX + lx * aspect * tileScale,
+              padY + ly * tileScale,
               aspect * tileScale,
               tileScale
             );
