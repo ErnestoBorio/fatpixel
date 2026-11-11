@@ -29,18 +29,18 @@
     {
       title: 'Tools & Drawing',
       items: [
-        { key: 'M', desc: 'Select tool (drag to select a rectangular area)' },
+        { key: 'M', desc: 'Select tool (drag to select rectangular area of pixels or screen cells)' },
         { key: 'B', desc: 'Pencil / Brush tool (Char & Color in Screens)' },
-        { key: 'T', desc: 'Character tool in Screens' },
-        { key: 'K', desc: 'Cell Color tool in Screens' },
-        { key: 'L', desc: 'Line tool' },
-        { key: 'R', desc: 'Rectangle tool' },
-        { key: 'C', desc: 'Ellipse / Circle tool' },
-        { key: 'F', desc: 'Fill / Bucket tool' },
+        { key: 'T', desc: 'Character tool in Screens (stamps active char, preserves cell colors)' },
+        { key: 'K', desc: 'Cell Color tool in Screens (paints cell colors, preserves characters)' },
+        { key: 'L', desc: 'Line tool (click-release paints single pixel, drag draws line)' },
+        { key: 'R', desc: 'Rectangle tool (drag draws rectangle outline or filled)' },
+        { key: 'C', desc: 'Ellipse / Circle tool (drag draws ellipse outline or filled)' },
+        { key: 'F', desc: 'Fill / Bucket tool (fills contiguous matching pixels or screen cells)' },
         { key: 'P', desc: 'Pan tool' },
-        { key: 'I', desc: 'Eyedropper tool' },
+        { key: 'I', desc: 'Eyedropper tool (samples color, or character & colors on Screens)' },
         { key: 'Space (Hold)', desc: 'Temporary Pan view (drag inside image)' },
-        { key: 'Alt + Click', desc: 'Sample color from canvas with eyedropper' },
+        { key: 'Alt + Click', desc: 'Sample color (or character & color on Screens) with eyedropper' },
         { key: 'Shift (Hold)', desc: 'Constrain Line angle or visual 1:1 Square/Circle' },
         { key: '[ / ]', desc: 'Decrease / Increase brush size (1–8 px)' },
         { key: 'X', desc: 'Swap primary and secondary colors' },
@@ -52,11 +52,12 @@
         { key: '+ or =', desc: 'Zoom In' },
         { key: '-', desc: 'Zoom Out' },
         { key: '0', desc: 'Fit to window and center graphic' },
-        { key: 'G', desc: 'Toggle pixel grid on/off' },
+        { key: 'G', desc: 'Toggle pixel grid / cell grid on/off' },
         { key: 'Drag inside image', desc: 'Pan viewport with Pan tool or holding Space' },
         { key: 'Middle Mouse Drag', desc: 'Pan viewport anywhere from inside image' },
         { key: 'Mouse Wheel', desc: 'Zoom In / Out centered around cursor' },
         { key: 'Arrow Keys (← → ↑ ↓)', desc: 'Navigate character in Charset mode' },
+        { key: 'Right-Click (Sheet)', desc: 'Swap character with active character in Charset sheet' },
       ],
     },
     {
@@ -64,10 +65,10 @@
       items: [
         { key: shortcuts.undo, desc: 'Undo last stroke or change' },
         { key: shortcuts.redo, desc: 'Redo previously undone change' },
-        { key: shortcuts.copy, desc: 'Copy selected rectangular area or entire graphic' },
-        { key: shortcuts.paste, desc: 'Paste copied pixels into center as a movable floating layer' },
-        { key: 'Enter', desc: 'Merge / commit pasted floating layer onto graphic' },
-        { key: 'Del / ⌫', desc: 'Clear selected pixels to background / Discard floating paste' },
+        { key: shortcuts.copy, desc: 'Copy selected rectangular area or entire graphic / screen' },
+        { key: shortcuts.paste, desc: 'Paste copied pixels or screen cells as a movable floating layer' },
+        { key: 'Enter', desc: 'Merge / commit pasted floating layer onto graphic or screen' },
+        { key: 'Del / ⌫', desc: 'Clear selected pixels/cells to background / Discard floating paste' },
         { key: shortcuts.deselect, desc: 'Deselect active selection or commit paste layer' },
         { key: shortcuts.clear, desc: 'Clear active character in charsets (or delete selection)' },
         { key: shortcuts.invert, desc: 'Invert pixel data (1 bpp modes)' },
@@ -76,12 +77,12 @@
     {
       title: 'Transformations & Shifts',
       items: [
-        { key: 'W / S', desc: 'Shift graphic 1 px Up / Down' },
-        { key: 'A / D', desc: 'Shift graphic 1 px Left / Right' },
-        { key: '< or ,', desc: 'Rotate graphic 90° counter-clockwise' },
-        { key: '> or .', desc: 'Rotate graphic 90° clockwise' },
-        { key: 'H', desc: 'Flip / Mirror graphic horizontally' },
-        { key: 'V', desc: 'Flip / Mirror graphic vertically' },
+        { key: 'W / S', desc: 'Shift graphic or screen 1 px / cell Up / Down' },
+        { key: 'A / D', desc: 'Shift graphic or screen 1 px / cell Left / Right' },
+        { key: '< or ,', desc: 'Rotate graphic or screen 90° counter-clockwise' },
+        { key: '> or .', desc: 'Rotate graphic or screen 90° clockwise' },
+        { key: 'H', desc: 'Flip / Mirror graphic or screen horizontally' },
+        { key: 'V', desc: 'Flip / Mirror graphic or screen vertically' },
       ],
     },
     {
@@ -207,9 +208,44 @@
               <h3 class="section-title">Welcome to FatPixel</h3>
               <p class="section-desc">
                 <strong>FatPixel</strong> is a modern, high-performance web-based pixel art editor specifically designed
-                for classic computing graphics. It provides authentic tooling for editing sprites, tile sets, and charsets with
+                for classic computing graphics. It provides authentic tooling for editing sprites, tile sets, charsets, and character matrix screens with
                 support for slotted/indexed palettes, direct RGB index modes, variable bit depths (1, 2, and 8 bpp), and non-square pixel aspect ratios (such as 2:1 multicolor "fat pixels").
               </p>
+            </section>
+
+            <section class="help-section">
+              <h3 class="section-title">Graphic Types</h3>
+              <div class="grid-3col">
+                <div class="info-card">
+                  <div class="card-header">
+                    <span class="card-icon">👾</span>
+                    <span class="card-title">Sprites</span>
+                  </div>
+                  <p class="card-text">
+                    Bitmap pixel graphics (e.g. 24×21, 16×16) with fully custom dimensions, color depths (1, 2, 8 bpp), and pixel aspect ratios (1:1 and 2:1 fat pixels). Includes real-time 1×, 2×, and 3× zoom previews.
+                  </p>
+                </div>
+
+                <div class="info-card">
+                  <div class="card-header">
+                    <span class="card-icon">🔤</span>
+                    <span class="card-title">Charsets</span>
+                  </div>
+                  <p class="card-text">
+                    256-character font and tile sets. Draw individual characters with live 5×5 tiling preview, pick from a 256-character sheet, swap characters via right-click, and inspect ASCII, Hex, and PETSCII codes.
+                  </p>
+                </div>
+
+                <div class="info-card">
+                  <div class="card-header">
+                    <span class="card-icon">📺</span>
+                    <span class="card-title">Screens</span>
+                  </div>
+                  <p class="card-text">
+                    Text and tile matrix screens (e.g. 40×25 grid) displaying character codes and individual cell colors from a linked charset. Draw characters and colors, select and copy cell areas, and shift cells in any direction.
+                  </p>
+                </div>
+              </div>
             </section>
 
             <section class="help-section">
@@ -221,9 +257,9 @@
                     <span class="card-title">Left Panel: Tools & Brushes</span>
                   </div>
                   <p class="card-text">
-                    Contains the core drawing tools: <strong>Pencil</strong>, <strong>Line</strong>, <strong>Rectangle</strong>, <strong>Ellipse</strong>, <strong>Flood Fill</strong>, <strong>Pan</strong>, and <strong>Eyedropper</strong>.
-                    Configure brush shapes (Square, Circle, Cross, Dither), size (1–8 px), and outline/fill mode.
-                    Collapse or expand anytime using <kbd>{shortcuts.toggleTools}</kbd>.
+                    Contains the core drawing tools: <strong>Pencil</strong> (or <strong>Char & Color</strong> for Screens), <strong>Line</strong>, <strong>Rectangle</strong>, <strong>Ellipse</strong>, <strong>Flood Fill</strong>, <strong>Pan</strong>, and <strong>Eyedropper</strong>.
+                    Screens also feature the specialized <strong>Character</strong> (<kbd>T</kbd>) and <strong>Cell Color</strong> (<kbd>K</kbd>) tools.
+                    Configure brush shapes, sizes (1–8 px), and outline/fill mode. Collapse or expand anytime using <kbd>{shortcuts.toggleTools}</kbd>.
                   </p>
                 </div>
 
@@ -254,11 +290,12 @@
                 <div class="info-card">
                   <div class="card-header">
                     <span class="card-icon">👁️</span>
-                    <span class="card-title">Floating Previews</span>
+                    <span class="card-title">Floating Previews & Sheet View</span>
                   </div>
                   <p class="card-text">
                     <strong>Sprite Previews</strong> display real-time 1×, 2×, and 3× zoomed views of your sprite.
                     For <strong>Charsets</strong>, a 256-character sheet view with quick character picking and a seamless 5×5 tiling pattern preview appear docked on the right.
+                    For <strong>Screens</strong>, the docked Characters panel provides a full sheet of the linked charset for stamping, color picking, and character selection.
                   </p>
                 </div>
               </div>
@@ -276,9 +313,10 @@
                 <h4 class="workflow-title">1. Creating & Ordering Graphics</h4>
                 <ul class="workflow-list">
                   <li><strong>Add New Graphic:</strong> In the <em>Graphics</em> panel (or via <em>Graphic</em> menu), click <strong>+Sprite</strong> for individual sprites, <strong>+Charset</strong> for 256-character tile sets, or <strong>+Screen</strong> for character matrix screens.</li>
-                  <li><strong>Apply Presets:</strong> Quickly create standard platform configurations (e.g. Commodore 64 Multicolor Sprite 24×21 2:1, Game Boy 8×8, NES, CGA) from the <em>Graphic &gt; Apply System Preset</em> menu.</li>
+                  <li><strong>Preset Templates:</strong> Create authentic retro charsets with pre-loaded palettes and colors from the preset menu: <em>C64 PETSCII (Lower)</em> and <em>C64 PETSCII (Upper)</em> (C64 Pepto palette, 1 bpp), <em>CP 437</em> (CGA cool palette, 1 bpp), and <em>Blank (ASCII)</em>.</li>
+                  <li><strong>Apply Platform Presets:</strong> Quickly configure standard platform settings (e.g. Commodore 64 Multicolor Sprite 24×21 2:1, Game Boy 8×8, NES, CGA) from the <em>Graphic &gt; Apply System Preset</em> menu.</li>
                   <li><strong>Reordering Graphics:</strong> Drag and drop cards in the Graphics list using the drag handles, or click the ▲ / ▼ buttons on any graphic card to move it up or down.</li>
-                  <li><strong>Duplicating & Deleting:</strong> Click the duplicate icon to clone an entire sprite with its pixels, or the trash icon to delete.</li>
+                  <li><strong>Duplicating & Deleting:</strong> Click the duplicate icon to clone an entire graphic with its pixels, or the trash icon to delete.</li>
                 </ul>
               </div>
 
@@ -286,9 +324,10 @@
                 <h4 class="workflow-title">2. Drawing & Editing Tools</h4>
                 <ul class="workflow-list">
                   <li><strong>Primary vs. Secondary Color:</strong> Left-click and drag draws with the Primary color/slot; Right-click and drag draws with the Secondary color (or Background Slot 0 in slotted modes). Press <kbd>X</kbd> to swap them.</li>
-                  <li><strong>Constraining Shapes:</strong> While using <em>Line</em>, hold <kbd>Shift</kbd> to lock angles to horizontal, vertical, or 45°. While using <em>Rectangle</em> or <em>Ellipse</em>, hold <kbd>Shift</kbd> to create visual 1:1 square or circle shapes.</li>
-                  <li><strong>Flood Fill:</strong> The <em>Bucket</em> tool (<kbd>F</kbd>) fills all contiguous connected pixels matching the clicked color/slot.</li>
-                  <li><strong>Eyedropper:</strong> Press <kbd>I</kbd> to switch to Eyedropper, or simply hold <kbd>Alt</kbd> while using any tool and click on canvas to sample colors.</li>
+                  <li><strong>Line Tool Single-Click:</strong> Clicking and releasing on the same pixel with the <em>Line</em> tool paints that single pixel directly, just like the Pencil tool. Dragging creates straight lines.</li>
+                  <li><strong>Constraining Shapes:</strong> While using <em>Line</em>, hold <kbd>Shift</kbd> to lock angles to horizontal, vertical, or 45°. While using <em>Rectangle</em> or <em>Ellipse</em>, hold <kbd>Shift</kbd> to create visual 1:1 square or circle shapes (even in 2:1 fat pixel mode).</li>
+                  <li><strong>Flood Fill:</strong> The <em>Bucket</em> tool (<kbd>F</kbd>) fills all contiguous connected pixels or matching cells.</li>
+                  <li><strong>Eyedropper:</strong> Press <kbd>I</kbd> to switch to Eyedropper, or simply hold <kbd>Alt</kbd> while using any tool and click on canvas to sample colors (or both character and cell colors in Screens).</li>
                 </ul>
               </div>
 
@@ -305,12 +344,12 @@
               <div class="workflow-card">
                 <h4 class="workflow-title">4. Selection, Copying, Pasting & History</h4>
                 <ul class="workflow-list">
-                  <li><strong>Select Tool (<kbd>M</kbd>):</strong> Drag across the graphic to select a rectangular portion; animated marching ants outline the selection. Clicking inside the graphic or on the space around it clears the selection. You can also deselect at any time with <kbd>{shortcuts.deselect}</kbd> (or <em>Edit &gt; Deselect</em>).</li>
-                  <li><strong>Copy (<kbd>{shortcuts.copy}</kbd>):</strong> If an area is selected, copies only the selected pixels to the clipboard. If nothing is selected, copies the entire graphic or active character.</li>
-                  <li><strong>Paste & Floating Layer (<kbd>{shortcuts.paste}</kbd>):</strong> Pasting places the content in the center of the graphic on a movable floating second layer. The Select tool automatically activates and changes from a cross to a 4-way arrow cursor so you can drag and drop the pasted content to any position.</li>
-                  <li><strong>Merging to Graphic:</strong> Press <kbd>Enter</kbd>, navigate to another tool, or perform an action (such as Undo, Clear, Shift, or clicking outside) to merge the floating content onto the graphic and remove the virtual paste layer.</li>
-                  <li><strong>Deleting Selection / Discarding Paste:</strong> When having a pixel selection active, pressing <kbd>Del</kbd> (or <kbd>Backspace</kbd>) turns all pixels in the selection to the graphic's background color. If content has just been pasted and is still floating, pressing <kbd>Del</kbd> or <kbd>Esc</kbd> discards the floating content immediately.</li>
-                  <li><strong>Smart Palette & BPP Down-Sampling:</strong> Clipboard content can be pasted repeatedly across any graphic. Palettes and bit depths (1 bpp, 2 bpp, 8 bpp) are conserved as best as possible using perceptual color distance down-sampling.</li>
+                  <li><strong>Select Tool (<kbd>M</kbd>):</strong> Drag across the graphic to select a rectangular portion; animated marching ants outline the selection. In Screens, selection snaps to character cells. Clicking inside the graphic or on the space around it clears the selection. Deselect at any time with <kbd>{shortcuts.deselect}</kbd> (or <em>Edit &gt; Deselect</em>).</li>
+                  <li><strong>Copy (<kbd>{shortcuts.copy}</kbd>):</strong> If an area is selected, copies only the selected pixels or cells to the clipboard. If nothing is selected, copies the entire graphic, active character, or full screen.</li>
+                  <li><strong>Paste & Floating Layer (<kbd>{shortcuts.paste}</kbd>):</strong> Pasting places the content in the center on a movable floating layer with marching ants. Drag the layer to any position. On screens, the floating layer snaps and moves cell-by-cell.</li>
+                  <li><strong>Merging to Graphic:</strong> Press <kbd>Enter</kbd>, navigate to another tool, or click outside to commit the floating content onto the graphic and record an undo snapshot.</li>
+                  <li><strong>Deleting Selection / Discarding Paste:</strong> With an active selection, pressing <kbd>Del</kbd> (or <kbd>Backspace</kbd>) clears selected pixels or screen cells to background. If content has just been pasted and is still floating, pressing <kbd>Del</kbd> or <kbd>Esc</kbd> discards the floating content immediately.</li>
+                  <li><strong>Smart Palette & BPP Down-Sampling:</strong> Clipboard content can be pasted repeatedly across any graphic kind. Palettes and bit depths (1 bpp, 2 bpp, 8 bpp) are conserved as best as possible using perceptual color distance down-sampling.</li>
                   <li><strong>Undo & Redo:</strong> Full multi-level history. Press <kbd>{shortcuts.undo}</kbd> to undo and <kbd>{shortcuts.redo}</kbd> to redo.</li>
                   <li><strong>Clear & Invert:</strong> In charsets, press <kbd>{shortcuts.clear}</kbd> to clear the active character. Use Edit &gt; Clear Graphic or Tools panel to clear an entire sprite/screen. Press <kbd>{shortcuts.invert}</kbd> to invert pixels (in 1 bpp modes).</li>
                 </ul>
@@ -319,27 +358,47 @@
               <div class="workflow-card">
                 <h4 class="workflow-title">5. Shifting & Rotating</h4>
                 <ul class="workflow-list">
-                  <li><strong>Nudge / Shift:</strong> Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd> keys (or Edit menu) to shift the entire artwork by 1 pixel in any direction.</li>
+                  <li><strong>Nudge / Shift:</strong> Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd> keys (or the Tools panel buttons) to shift the entire artwork by 1 pixel (or 1 character cell on Screens) with edge wrapping.</li>
                   <li><strong>Rotate:</strong> Press <kbd>&gt;</kbd> to rotate 90° clockwise, or <kbd>&lt;</kbd> to rotate 90° counter-clockwise.</li>
                   <li><strong>Flip / Mirror:</strong> Press <kbd>H</kbd> to flip horizontally, or <kbd>V</kbd> to flip vertically.</li>
                 </ul>
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">6. Charset & Tile Editing</h4>
+                <h4 class="workflow-title">6. Screens & Character Matrix Editing</h4>
+                <ul class="workflow-list">
+                  <li><strong>Text & Tile Screens:</strong> Create full-screen text or tile layouts (e.g. 40×25 grid) configured with custom columns and rows. Each cell stores a character code and per-cell color attributes.</li>
+                  <li><strong>Linked Charset:</strong> Every screen references a charset that provides the glyphs for its character codes. Choose or switch which charset is linked using the dropdown in the <em>Characters</em> panel header or from <em>Graphic &gt; Linked Charset</em>.</li>
+                  <li><strong>Char & Color Tool (<kbd>B</kbd>):</strong> The primary drawing tool for screens. Stamps the active character AND paints it with the selected colors in one click or drag! Left-click paints the character with primary color (foreground); Right-click clears the cell to space with secondary color.</li>
+                  <li><strong>Character Tool (<kbd>T</kbd>):</strong> Stamps the active character into screen cells while preserving each cell's existing foreground and background colors.</li>
+                  <li><strong>Cell Color Tool (<kbd>K</kbd>):</strong> Paints background (slot 0) and foreground (slot 1) colors onto cells without altering their character codes.</li>
+                  <li><strong>Flood Fill (<kbd>F</kbd>):</strong> Fills connected matching screen cells with the active character and colors.</li>
+                  <li><strong>Eyedropper (<kbd>I</kbd> or <kbd>Alt+Click</kbd>):</strong> Click any screen cell to sample both its character code and cell colors, instantly updating the active character and palette swatches.</li>
+                  <li><strong>Color Synchronization:</strong> Selecting colors in a screen view automatically syncs those colors to the characters view so foreground and background colors are always in harmony.</li>
+                  <li><strong>Copy & Paste:</strong> Select any cell area with <kbd>M</kbd> and copy with <kbd>{shortcuts.copy}</kbd>. Paste (<kbd>{shortcuts.paste}</kbd>) creates an interactive floating cell layer that can be dragged across the screen cell-by-cell. Press <kbd>Enter</kbd> to commit, or <kbd>Esc</kbd> / <kbd>Del</kbd> to cancel.</li>
+                  <li><strong>Cell Shifting & Transforms:</strong> Shift the entire screen by cells using <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd> or the Shift buttons in the Tools panel (with wrapping!). Screen cells also support 90° rotation and horizontal/vertical mirroring.</li>
+                  <li><strong>Delete Guard:</strong> To protect full screen designs from accidental deletion, pressing <kbd>Del</kbd> or <kbd>Backspace</kbd> without a selection only clears individual characters in charsets, not entire screens.</li>
+                </ul>
+              </div>
+
+              <div class="workflow-card">
+                <h4 class="workflow-title">7. Charset & Tile Editing</h4>
                 <ul class="workflow-list">
                   <li><strong>256-Character Font:</strong> Charsets hold 256 individual characters. Switch between them using the top-left navigation bar (<kbd>◀</kbd> / <kbd>▶</kbd>) or arrow keys (<kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>).</li>
-                  <li><strong>Sheet View:</strong> Click the character in the docked 256-character sheet view on the right to jump directly to it.</li>
+                  <li><strong>Character Swapping:</strong> Right-click any character in the 256-character sheet view to instantly swap its position and bitmap with the currently active character.</li>
+                  <li><strong>Sheet View & Responsive Layout:</strong> Click any character in the docked 256-character sheet on the right to jump directly to it. When using taller or wider glyphs (such as 9×16 CP437), the sheet automatically scales from 16 to 8 columns per row to fit the sidebar comfortably.</li>
+                  <li><strong>Character Code Inspector:</strong> View ASCII, Hexadecimal, and PETSCII code information for the active or hovered character in the status footer.</li>
                   <li><strong>Tiling Preview:</strong> Watch the 5×5 preview update live to verify how your tiles connect seamlessly.</li>
                 </ul>
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">7. Project & File I/O</h4>
+                <h4 class="workflow-title">8. Project & File I/O</h4>
                 <ul class="workflow-list">
-                  <li><strong>Project (.pxp):</strong> Save complete projects (<kbd>{shortcuts.save}</kbd>) with all sprites, charsets, custom palettes, and configurations.</li>
+                  <li><strong>Project (.pxp):</strong> Save complete projects (<kbd>{shortcuts.save}</kbd>) with all sprites, charsets, screens, custom palettes, and configurations.</li>
                   <li><strong>PNG Export:</strong> Export high-resolution PNG images with pixel scaling and optional transparent backgrounds.</li>
-                  <li><strong>CSV Export & Import:</strong> Export or import pixel data in CSV format with metadata header (<code># Fatpixel; &lt;kind&gt;; &lt;name&gt;; &lt;size&gt;; &lt;bpp&gt;; &lt;aspect&gt;; &lt;palette&gt;</code>). Sprites export as 2D pixel grids; Charsets export in sequential ROM order (all scanlines for Char 0, then Char 1, etc., with one palette index per pixel). Importing automatically reads this header or falls back to smart auto-detection (including petscii.krissz.hu arcade byte fonts).</li>
+                  <li><strong>Binary Export (.bin):</strong> Export raw binary data for sprites, charsets, and screens for direct use in emulators, assembly, or retro hardware pipelines.</li>
+                  <li><strong>CSV Export & Import:</strong> Export or import pixel and screen cell data in CSV format with metadata header (<code># Fatpixel; &lt;kind&gt;; &lt;name&gt;; &lt;size&gt;; &lt;bpp&gt;; &lt;aspect&gt;; &lt;palette&gt;</code>). Sprites export as 2D pixel grids; Charsets export in sequential ROM order; Screens export character codes and cell color attributes. Importing automatically parses this header or falls back to smart auto-detection.</li>
                 </ul>
               </div>
             </section>
@@ -492,7 +551,7 @@
 
             <div class="about-body">
               <p>
-                Web-based pixel art editor for old school graphics. Edit sprites and charsets with different palettes, bpp and pixel aspect ratios. Import and export to raw data and .png.
+                Web-based pixel art editor for old school graphics. Edit sprites, charsets, and screens with different palettes, bpp and pixel aspect ratios. Import and export to raw data, .bin, .csv, and .png.
               </p>
 
               <div class="copyright-box">
@@ -694,6 +753,18 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
+  }
+
+  .grid-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  @media (max-width: 700px) {
+    .grid-3col {
+      grid-template-columns: 1fr;
+    }
   }
 
   .info-card {

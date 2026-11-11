@@ -1389,6 +1389,8 @@ describe('App Graphic actions and mode switching', () => {
     expect(activeTab?.textContent).toContain('Shortcuts');
     expect(helpWindow?.textContent).toContain('Pencil / Brush tool');
     expect(helpWindow?.textContent).toContain('Pan tool');
+    expect(helpWindow?.textContent).toContain('Char & Color in Screens');
+    expect(helpWindow?.textContent).toContain('Cell Color tool in Screens');
 
     // Test shortcut filtering in search bar
     const searchInput = target.querySelector<HTMLInputElement>('.search-input');
@@ -1409,6 +1411,9 @@ describe('App Graphic actions and mode switching', () => {
     expect(helpWindow?.textContent).toContain('Creating & Ordering Graphics');
     expect(helpWindow?.textContent).toContain('Panning & Navigating the View');
     expect(helpWindow?.textContent).toContain('Copying, Pasting & History');
+    expect(helpWindow?.textContent).toContain('Screens & Character Matrix Editing');
+    expect(helpWindow?.textContent).toContain('Linked Charset');
+    expect(helpWindow?.textContent).toContain('Line Tool Single-Click');
 
     // 5. Switch to BPP & Palettes tab
     const bppTab = tabs.find((t) => t.textContent?.includes('BPP & Palettes'));
