@@ -1411,12 +1411,6 @@
           secondary = 0;
           onColorChange?.();
         }
-        if (linkedCharset) {
-          linkedCharset.slots[0] = isDirect ? secondary : (graphic.slots[0] ?? 0);
-          const fgSlot = graphic.depth === 2 ? 1 : (primary < graphic.depth && primary !== 0 ? primary : 1);
-          linkedCharset.slots[1] = isDirect ? primary : (graphic.slots[fgSlot] ?? linkedCharset.slots[1] ?? 1);
-          linkedCharset.slots = [...linkedCharset.slots];
-        }
         redraw();
         return;
       }

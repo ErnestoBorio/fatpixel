@@ -1413,6 +1413,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(helpWindow?.textContent).toContain('Copying, Pasting & History');
     expect(helpWindow?.textContent).toContain('Screens & Character Matrix Editing');
     expect(helpWindow?.textContent).toContain('Linked Charset');
+    expect(helpWindow?.textContent).toContain('Independent Colors');
     expect(helpWindow?.textContent).toContain('Line Tool Single-Click');
 
     // 5. Switch to BPP & Palettes tab
@@ -2362,7 +2363,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(target.querySelector<HTMLSelectElement>('.sheet-charset-select')?.value).toBe('Renamed CP437');
   });
 
-  it('synchronizes colors between screen view and characters view, and activates charColor on B', async () => {
+  it('maintains independent colors between charset and screen, and activates charColor on B', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
 
@@ -2382,6 +2383,7 @@ describe('App Graphic actions and mode switching', () => {
     newLowerCharsetBtn?.click();
     flushSync();
 
+    // Check charset initial slots: C64 Pepto, slot 0 = 6 (blue), slot 1 = 14 (light blue)
     // 2. Add a Screen
     graphicMenuBtn?.click();
     flushSync();
@@ -2411,15 +2413,15 @@ describe('App Graphic actions and mode switching', () => {
     const colorButtons = target.querySelectorAll<HTMLButtonElement>('.palette-grid .color-btn');
     expect(colorButtons.length).toBeGreaterThan(6);
 
-    // Left click color 3 (foreground)
-    colorButtons[3]?.click();
+    // Left click color 1 (white) for foreground (slot 1)
+    colorButtons[1]?.click();
     flushSync();
 
-    // Right click color 6 (background)
-    colorButtons[6]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    // Right click color 0 (black) for background (slot 0)
+    colorButtons[0]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     flushSync();
 
-    // 4. Verify linked charset graphic slots were updated
+    // 4. Verify linked charset graphic slots were NOT changed by screen color changes
     const csSelect = target.querySelector<HTMLSelectElement>('.sheet-charset-select');
     const charsetName = csSelect?.value;
     expect(charsetName).toBeDefined();
@@ -2430,9 +2432,29 @@ describe('App Graphic actions and mode switching', () => {
     charsetGraphicBtn?.click();
     flushSync();
 
-    // In the charset view, verify that slot 0 is color 6 and slot 1 is color 3
-    const slot0Btn = target.querySelector<HTMLButtonElement>('.slots-container button[title*="Slot 0"]');
-    expect(slot0Btn).toBeDefined();
+    // In the charset view, verify that slot 0 is STILL 6 (blue) and slot 1 is STILL 14 (light blue)
+    const charsetColorButtons = target.querySelectorAll<HTMLButtonElement>('.palette-grid .color-btn');
+    expect(charsetColorButtons[6]?.classList.contains('is-sec')).toBe(true);
+    expect(charsetColorButtons[14]?.classList.contains('is-pri')).toBe(true);
+
+    // 5. Change charset colors in charset view: set slot 0 to 2 (red), slot 1 to 7 (yellow)
+    charsetColorButtons[2]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flushSync();
+    charsetColorButtons[7]?.click();
+    flushSync();
+    expect(charsetColorButtons[2]?.classList.contains('is-sec')).toBe(true);
+    expect(charsetColorButtons[7]?.classList.contains('is-pri')).toBe(true);
+
+    // 6. Switch back to the screen: verify screen slots remained independent (slot 0 = 0, slot 1 = 1)
+    const screenGraphicBtn = Array.from(target.querySelectorAll<HTMLButtonElement>('.graphic-item button.select-btn')).find(
+      (b) => b.getAttribute('title')?.includes('screen')
+    );
+    screenGraphicBtn?.click();
+    flushSync();
+
+    const screenColorButtons = target.querySelectorAll<HTMLButtonElement>('.palette-grid .color-btn');
+    expect(screenColorButtons[0]?.classList.contains('is-sec')).toBe(true);
+    expect(screenColorButtons[1]?.classList.contains('is-pri')).toBe(true);
   });
 
   it('charColor tool draws selected character and colors, erases on right-click, and fills', () => {

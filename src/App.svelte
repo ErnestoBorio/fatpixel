@@ -158,63 +158,7 @@
     return g ? project.paletteOf(g) : defaultPalette();
   });
 
-  function syncScreenColorsToCharset() {
-    if (!activeGraphic?.isScreen()) return;
-    const cs = project.findCharsetForScreen(activeGraphic);
-    if (!cs) return;
 
-    const isDirectMode =
-      activeGraphic.depth === 256 ||
-      activeGraphic.bpp === 8 ||
-      activePalette.colors.length === 256 ||
-      (1 << activeGraphic.bpp) === activePalette.colors.length;
-
-    let changed = false;
-
-    if (cs.palette.kind !== activeGraphic.palette.kind || cs.palette.id !== activeGraphic.palette.id) {
-      cs.palette = { ...activeGraphic.palette };
-      changed = true;
-    }
-
-    const bgIdx = isDirectMode ? secondary : (activeGraphic.slots[0] ?? 0);
-    const fgSlot = activeGraphic.depth === 2 ? 1 : (primary < activeGraphic.depth && primary !== 0 ? primary : 1);
-    const fgIdx = isDirectMode ? primary : (activeGraphic.slots[fgSlot] ?? activeGraphic.slots[1] ?? 1);
-
-    if (cs.slots[0] !== bgIdx) {
-      cs.slots[0] = bgIdx;
-      changed = true;
-    }
-    if (cs.slots[1] !== fgIdx) {
-      cs.slots[1] = fgIdx;
-      changed = true;
-    }
-
-    if (cs.depth > 2 && activeGraphic.depth > 2) {
-      for (let s = 2; s < Math.min(cs.depth, activeGraphic.depth); s++) {
-        const slotVal = isDirectMode ? s : (activeGraphic.slots[s] ?? s);
-        if (cs.slots[s] !== slotVal) {
-          cs.slots[s] = slotVal;
-          changed = true;
-        }
-      }
-    }
-
-    if (changed) {
-      cs.slots = [...cs.slots];
-      canvasRef?.redraw();
-    }
-  }
-
-  $effect(() => {
-    if (activeGraphic?.isScreen()) {
-      stateVersion;
-      primary;
-      secondary;
-      activeGraphic.slots;
-      activeGraphic.palette;
-      syncScreenColorsToCharset();
-    }
-  });
 
   $effect(() => {
     if (activeGraphic?.isScreen()) {
@@ -264,9 +208,6 @@
   }
 
   function notifyGraphicChange() {
-    if (activeGraphic?.isScreen()) {
-      syncScreenColorsToCharset();
-    }
     project = new Project(project.name, project.graphics.map((g) => g.clone()), project.customPalettes);
     stateVersion++;
     markDirty();
@@ -623,6 +564,9 @@
     }
     const name = `screen ${project.graphics.length + 1}`;
     const screen = Graphic.newScreen(name, 40, 25, charset.name, charset.depth, charset.pixelMode);
+    screen.palette = { ...charset.palette };
+    screen.slots = [...charset.slots];
+    screen.clearScreen(32, [...charset.slots]);
     project.graphics = [...project.graphics, screen];
     activeGraphicIndex = project.graphics.length - 1;
     tool = 'char';
