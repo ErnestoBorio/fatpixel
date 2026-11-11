@@ -64,10 +64,12 @@
   });
 
   let draggedIdx = $state<number | null>(null);
-  let dragOverIdx = $state<number | null>(null);
+  let dropInsertPos = $state<number | null>(null);
+  let listElem: HTMLDivElement | null = $state(null);
 
   function handleDragStart(e: DragEvent, idx: number) {
     draggedIdx = idx;
+    dropInsertPos = null;
     if (e.dataTransfer) {
       e.dataTransfer.setData('text/plain', String(idx));
       e.dataTransfer.effectAllowed = 'move';
@@ -75,33 +77,65 @@
   }
 
   function handleDragOver(e: DragEvent, idx: number) {
+    if (draggedIdx === null) return;
     e.preventDefault();
-    if (draggedIdx !== null && draggedIdx !== idx) {
-      dragOverIdx = idx;
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'move';
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const isTop = rect.height > 0
+      ? (e.clientY - rect.top) < rect.height / 2
+      : (e.clientY ? e.clientY < (idx + 0.5) * 40 : idx < draggedIdx);
+    dropInsertPos = isTop ? idx : idx + 1;
+  }
+
+  function handleListDragOver(e: DragEvent) {
+    if (draggedIdx === null) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    if (listElem) {
+      const items = listElem.querySelectorAll('.graphic-item');
+      if (items.length > 0) {
+        const lastItem = items[items.length - 1];
+        const lastRect = lastItem.getBoundingClientRect();
+        if (lastRect.bottom > 0 && e.clientY > lastRect.bottom) {
+          dropInsertPos = project.graphics.length;
+        } else if (items[0].getBoundingClientRect().top > 0 && e.clientY < items[0].getBoundingClientRect().top) {
+          dropInsertPos = 0;
+        }
       }
     }
   }
 
-  function handleDragLeave(idx: number) {
-    if (dragOverIdx === idx) {
-      dragOverIdx = null;
+  function handleContainerDragLeave(e: DragEvent) {
+    const frame = e.currentTarget as HTMLElement;
+    if (!frame.contains(e.relatedTarget as Node)) {
+      dropInsertPos = null;
     }
   }
 
-  function handleDrop(e: DragEvent, targetIdx: number) {
+  function handleDrop(e: DragEvent) {
     e.preventDefault();
-    if (draggedIdx !== null && draggedIdx !== targetIdx) {
-      onReorderGraphics?.(draggedIdx, targetIdx);
+    e.stopPropagation();
+    if (
+      draggedIdx !== null &&
+      dropInsertPos !== null &&
+      dropInsertPos !== draggedIdx &&
+      dropInsertPos !== draggedIdx + 1
+    ) {
+      const toIdx = dropInsertPos > draggedIdx ? dropInsertPos - 1 : dropInsertPos;
+      onReorderGraphics?.(draggedIdx, toIdx);
     }
     draggedIdx = null;
-    dragOverIdx = null;
+    dropInsertPos = null;
   }
 
   function handleDragEnd() {
     draggedIdx = null;
-    dragOverIdx = null;
+    dropInsertPos = null;
   }
 
   function drawThumbnail(
@@ -540,17 +574,30 @@
     </div>
 
     <!-- Framed Layers List (Photoshop-style container) -->
-    <div class="graphics-frame">
-      <div class="graphics-list" role="list">
+    <div
+      class="graphics-frame"
+      ondragleave={handleContainerDragLeave}
+      ondrop={handleDrop}
+      role="region"
+      aria-label="Graphics list"
+    >
+      <div
+        class="graphics-list"
+        role="list"
+        bind:this={listElem}
+        ondragover={handleListDragOver}
+        ondrop={handleDrop}
+      >
         {#each project.graphics as g, idx (g)}
           {@const isActive = active === idx}
+          {@const isDropBefore = dropInsertPos === idx && dropInsertPos !== draggedIdx && dropInsertPos !== (draggedIdx ?? -1) + 1}
+          {@const isDropAfter = idx === project.graphics.length - 1 && dropInsertPos === project.graphics.length && dropInsertPos !== draggedIdx && dropInsertPos !== (draggedIdx ?? -1) + 1}
           <div
-            class="graphic-item {isActive ? 'active' : ''} {draggedIdx === idx ? 'dragging' : ''} {dragOverIdx === idx ? 'drag-over' : ''}"
+            class="graphic-item {isActive ? 'active' : ''} {draggedIdx === idx ? 'dragging' : ''} {isDropBefore ? 'drop-before' : ''} {isDropAfter ? 'drop-after' : ''}"
             draggable="true"
             ondragstart={(e) => handleDragStart(e, idx)}
             ondragover={(e) => handleDragOver(e, idx)}
-            ondragleave={() => handleDragLeave(idx)}
-            ondrop={(e) => handleDrop(e, idx)}
+            ondrop={handleDrop}
             ondragend={handleDragEnd}
             role="listitem"
           >
@@ -764,6 +811,7 @@
     cursor: grab;
     transition: all 0.12s ease;
     user-select: none;
+    position: relative;
   }
   .graphic-item:last-child {
     border-bottom: none;
@@ -780,9 +828,47 @@
     opacity: 0.35;
     cursor: grabbing;
   }
-  .graphic-item.drag-over {
-    border-top: 2px solid #00d2ff;
-    background: rgba(10, 132, 255, 0.25);
+  /* Drop insertion indicator line in the space between graphics */
+  .graphic-item.drop-before::before,
+  .graphic-item.drop-after::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 2px;
+    background: #00d2ff;
+    border-radius: 1px;
+    box-shadow: 0 0 6px rgba(0, 210, 255, 0.8), 0 0 12px rgba(0, 210, 255, 0.4);
+    z-index: 20;
+    pointer-events: none;
+  }
+  .graphic-item.drop-before::before {
+    top: -2px;
+  }
+  .graphic-item.drop-after::before {
+    bottom: -2px;
+  }
+
+  /* Circular terminal dot on the insertion line */
+  .graphic-item.drop-before::after,
+  .graphic-item.drop-after::after {
+    content: '';
+    position: absolute;
+    left: 1px;
+    width: 6px;
+    height: 6px;
+    background: #00d2ff;
+    border: 1.5px solid #0d0d12;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0, 210, 255, 1);
+    z-index: 21;
+    pointer-events: none;
+  }
+  .graphic-item.drop-before::after {
+    top: -4px;
+  }
+  .graphic-item.drop-after::after {
+    bottom: -4px;
   }
   .select-btn {
     display: flex;

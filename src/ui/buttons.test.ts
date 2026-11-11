@@ -2670,6 +2670,84 @@ describe('App Graphic actions and mode switching', () => {
     expect(sprite.get(2, 4)).toBe(0);
     expect(sprite.get(3, 3)).toBe(0);
   });
+
+  it('highlights the space between graphics when dragging without highlighting graphic items, and reorders', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Add Graphic 2 and Graphic 3
+    const addSpriteBtn = target.querySelector<HTMLButtonElement>('.graphics-panel .add-btn');
+    addSpriteBtn?.click();
+    flushSync();
+    addSpriteBtn?.click();
+    flushSync();
+
+    const items = target.querySelectorAll<HTMLDivElement>('.graphics-panel .graphic-item');
+    expect(items.length).toBe(3);
+
+    // Mock getBoundingClientRect on items
+    // Item 0: top: 0, height: 40, bottom: 40
+    // Item 1: top: 40, height: 40, bottom: 80
+    // Item 2: top: 80, height: 40, bottom: 120
+    items.forEach((item, idx) => {
+      vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+        top: idx * 40,
+        bottom: (idx + 1) * 40,
+        left: 0,
+        right: 200,
+        width: 200,
+        height: 40,
+        x: 0,
+        y: idx * 40,
+        toJSON: () => {},
+      });
+    });
+
+    // 1. Start dragging item 0
+    items[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true }));
+    flushSync();
+    expect(items[0].classList.contains('dragging')).toBe(true);
+
+    // 2. Drag over item 1:
+    // Hovering upper half (clientY: 50 -> 50 - 40 = 10 < 20): boundary 1 (between 0 and 1, which is item 0's own spot)
+    items[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, clientY: 50 }));
+    flushSync();
+    expect(items[1].classList.contains('drop-before')).toBe(false);
+    expect(items[1].classList.contains('drag-over')).toBe(false);
+
+    // Hovering lower half of item 1 (clientY: 70 -> 70 - 40 = 30 >= 20): boundary 2 (space between item 1 and item 2)
+    items[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, clientY: 70 }));
+    flushSync();
+    // Space between 1 and 2 is highlighted via drop-before on item 2
+    expect(items[2].classList.contains('drop-before')).toBe(true);
+    // Neither item 1 nor item 2 has a replacement background highlight
+    expect(items[1].classList.contains('drag-over')).toBe(false);
+    expect(items[2].classList.contains('drag-over')).toBe(false);
+
+    // Hovering lower half of item 2 (clientY: 110 -> 110 - 80 = 30 >= 20): boundary 3 (space after item 2)
+    items[2].dispatchEvent(new DragEvent('dragover', { bubbles: true, clientY: 110 }));
+    flushSync();
+    expect(items[2].classList.contains('drop-after')).toBe(true);
+    expect(items[2].classList.contains('drop-before')).toBe(false);
+    expect(items[2].classList.contains('drag-over')).toBe(false);
+
+    // 3. Drop at the space after item 2
+    items[2].dispatchEvent(new DragEvent('drop', { bubbles: true }));
+    flushSync();
+
+    // Verify item 0 was moved to the end
+    const updatedItems = target.querySelectorAll<HTMLDivElement>('.graphics-panel .graphic-item');
+    expect(updatedItems[0].querySelector('.name')?.textContent).toBe('sprite 2');
+    expect(updatedItems[1].querySelector('.name')?.textContent).toBe('sprite 3');
+    expect(updatedItems[2].querySelector('.name')?.textContent).toBe("Ghosts 'n' Goblins");
+
+    // Drag indicators cleared
+    expect(updatedItems[2].classList.contains('dragging')).toBe(false);
+    expect(updatedItems[2].classList.contains('drop-after')).toBe(false);
+  });
 });
 
 
