@@ -1543,6 +1543,7 @@
     if (effectiveTool === 'line' || effectiveTool === 'rectangle' || effectiveTool === 'ellipse') {
       dragShapeStart = pt;
       isPainting = true;
+      updateShapePreview(pt);
       return;
     }
 
@@ -1578,11 +1579,11 @@
       }
     }
 
-    if (tool === 'line') {
+    if (tool === 'line' || effectiveTool === 'line') {
       previewPoints = linePoints(dragShapeStart.x, dragShapeStart.y, endPt.x, endPt.y);
-    } else if (tool === 'rectangle') {
+    } else if (tool === 'rectangle' || effectiveTool === 'rectangle') {
       previewPoints = rectPoints(dragShapeStart.x, dragShapeStart.y, endPt.x, endPt.y, fillMode);
-    } else if (tool === 'ellipse') {
+    } else if (tool === 'ellipse' || effectiveTool === 'ellipse') {
       previewPoints = ellipsePoints(dragShapeStart.x, dragShapeStart.y, endPt.x, endPt.y, fillMode);
     }
     redraw();
@@ -1729,9 +1730,14 @@
       }
       return;
     }
-    if (isPainting && dragShapeStart && previewPoints.length > 0) {
-      pushHistory();
-      applyStrokePoints(previewPoints, paintValue);
+    if (isPainting && dragShapeStart) {
+      if (previewPoints.length === 0) {
+        updateShapePreview(dragShapeStart);
+      }
+      if (previewPoints.length > 0) {
+        pushHistory();
+        applyStrokePoints(previewPoints, paintValue);
+      }
       previewPoints = [];
       dragShapeStart = null;
     }

@@ -2600,6 +2600,49 @@ describe('App Graphic actions and mode switching', () => {
     // Position should NOT have changed from previous state
     expect(targetScreen.getScreenChar(19, 12)).toBe(65);
   });
+
+  it('paints a pixel when clicking and releasing on the same pixel with the line tool just like pencil', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    const sprite = Graphic.newSprite('TestSprite', 16, 16);
+    const pal = defaultPalette();
+
+    mount(Canvas, {
+      target,
+      props: {
+        graphic: sprite,
+        palette: pal,
+        tool: 'line',
+        brushShape: 'square',
+        brushSize: 1,
+        fillMode: false,
+        primary: 1,
+        secondary: 0,
+      },
+    });
+    flushSync();
+
+    const canvas = target.querySelector<HTMLCanvasElement>('canvas.pixel-canvas');
+    expect(canvas).not.toBeNull();
+
+    // Pixel (2, 3) initially 0
+    expect(sprite.get(2, 3)).toBe(0);
+
+    // Click and release on pixel (2, 3) with line tool
+    // offsetX=12, zoom=6: clientX = 12 + 2*6 + 2 = 26, clientY = 12 + 3*6 + 2 = 32
+    canvas?.dispatchEvent(new MouseEvent('mousedown', { clientX: 26, clientY: 32, button: 0, bubbles: true }));
+    flushSync();
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 26, clientY: 32, button: 0, bubbles: true }));
+    flushSync();
+
+    // The single pixel at (2, 3) must be painted to 1
+    expect(sprite.get(2, 3)).toBe(1);
+
+    // Other pixels remain 0
+    expect(sprite.get(2, 4)).toBe(0);
+    expect(sprite.get(3, 3)).toBe(0);
+  });
 });
 
 
