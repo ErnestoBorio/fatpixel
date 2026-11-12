@@ -1,4 +1,5 @@
 import defaultSpriteCsv from '../assets/default_sprite.csv?raw';
+import logoSpriteCsv from '../assets/logo_sprite.csv?raw';
 import { parseCsvToGraphic } from './importCsv';
 import type { Graphic } from './graphic';
 
@@ -14,3 +15,24 @@ export function createDefaultSprite(): Graphic {
     bpp: 8,
   });
 }
+
+/**
+ * Creates the default FatPixel logo sprite (36×17, 8 bpp, 1:1 pixel aspect ratio, VGA 256 palette).
+ */
+export function createLogoSprite(): Graphic {
+  return parseCsvToGraphic(logoSpriteCsv, {
+    name: 'FatPixel',
+    paletteId: 'vga',
+    pixelAspectRatio: '1:1',
+    bpp: 8,
+  });
+}
+
+/**
+ * Returns the default graphics loaded when creating a new project.
+ * "Ghosts 'n' Goblins" is the first graphic (selected by default), followed by "FatPixel".
+ */
+export function createDefaultGraphics(): Graphic[] {
+  return [createDefaultSprite(), createLogoSprite()];
+}
+

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseCsvToGraphic } from './importCsv';
 import { exportGraphicToCsv } from './exportCsv';
 import { Graphic } from './graphic';
-import { createDefaultSprite } from './defaultSprite';
+import { createDefaultSprite, createLogoSprite } from './defaultSprite';
 import { Project } from './project';
 
 describe('importCsv', () => {
@@ -60,9 +60,28 @@ describe('importCsv', () => {
     expect(sprite.get(150, 0)).toBe(15); // white text at top right
   });
 
-  it('initializes a new Project with the FatPixel sprite', () => {
+  it('parses the default FatPixel logo sprite correctly', () => {
+    const logo = createLogoSprite();
+    expect(logo.name).toBe('FatPixel');
+    expect(logo.width).toBe(36);
+    expect(logo.height).toBe(17);
+    expect(logo.bpp).toBe(8);
+    expect(logo.depth).toBe(256);
+    expect(logo.pixelAspectRatio).toBe('1:1');
+    expect(logo.palette.id).toBe('vga');
+    expect(logo.pixels.length).toBe(36 * 17);
+
+    // Verify key pixel indices in logo
+    expect(logo.get(0, 0)).toBe(0); // transparent background
+    expect(logo.get(16, 0)).toBe(16); // black outline top
+    expect(logo.get(18, 5)).toBe(15); // white eye
+    expect(logo.get(16, 4)).toBe(130); // brown fur
+  });
+
+  it('initializes a new Project with the default sprites', () => {
     const project = new Project();
-    expect(project.graphics.length).toBe(1);
+    expect(project.graphics.length).toBe(2);
+
     const initialGraphic = project.graphics[0];
     expect(initialGraphic.name).toBe("Ghosts 'n' Goblins");
     expect(initialGraphic.width).toBe(160);
@@ -70,6 +89,14 @@ describe('importCsv', () => {
     expect(initialGraphic.bpp).toBe(8);
     expect(initialGraphic.pixelAspectRatio).toBe('2:1');
     expect(initialGraphic.palette.id).toBe('vga');
+
+    const logoGraphic = project.graphics[1];
+    expect(logoGraphic.name).toBe('FatPixel');
+    expect(logoGraphic.width).toBe(36);
+    expect(logoGraphic.height).toBe(17);
+    expect(logoGraphic.bpp).toBe(8);
+    expect(logoGraphic.pixelAspectRatio).toBe('1:1');
+    expect(logoGraphic.palette.id).toBe('vga');
   });
 
   it('throws an error on empty CSV', () => {

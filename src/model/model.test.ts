@@ -125,29 +125,30 @@ describe('Project Serialization', () => {
 
     const json = p.toJson();
     const data = JSON.parse(json);
+    const charsetIdx = data.graphics.length - 1;
 
     // Sprite pixels should be a single string
     expect(typeof data.graphics[0].pixels).toBe('string');
     // Charset pixels should be an array of strings, one per character
-    expect(Array.isArray(data.graphics[1].pixels)).toBe(true);
-    expect(data.graphics[1].pixels.length).toBe(256);
-    expect(typeof data.graphics[1].pixels[0]).toBe('string');
+    expect(Array.isArray(data.graphics[charsetIdx].pixels)).toBe(true);
+    expect(data.graphics[charsetIdx].pixels.length).toBe(256);
+    expect(typeof data.graphics[charsetIdx].pixels[0]).toBe('string');
     // Charset width and height in pxp format should be character dimensions (8x8)
-    expect(data.graphics[1].width).toBe(8);
-    expect(data.graphics[1].height).toBe(8);
-    expect(data.graphics[1].char_width).toBe(8);
-    expect(data.graphics[1].char_height).toBe(8);
+    expect(data.graphics[charsetIdx].width).toBe(8);
+    expect(data.graphics[charsetIdx].height).toBe(8);
+    expect(data.graphics[charsetIdx].char_width).toBe(8);
+    expect(data.graphics[charsetIdx].char_height).toBe(8);
 
     const loaded = Project.fromJson(json);
     expect(loaded.name).toBe('Test Game');
-    expect(loaded.graphics.length).toBe(2);
+    expect(loaded.graphics.length).toBe(3);
     expect(loaded.graphics[0].get(1, 1)).toBe(1);
-    expect(loaded.graphics[1].isCharset()).toBe(true);
-    expect(loaded.graphics[1].width).toBe(8);
-    expect(loaded.graphics[1].height).toBe(8);
-    expect(loaded.graphics[1].sheetWidth()).toBe(128);
-    expect(loaded.graphics[1].sheetHeight()).toBe(128);
-    expect(loaded.graphics[1].getCharPixel(0, 3, 3)).toBe(1);
+    expect(loaded.graphics[charsetIdx].isCharset()).toBe(true);
+    expect(loaded.graphics[charsetIdx].width).toBe(8);
+    expect(loaded.graphics[charsetIdx].height).toBe(8);
+    expect(loaded.graphics[charsetIdx].sheetWidth()).toBe(128);
+    expect(loaded.graphics[charsetIdx].sheetHeight()).toBe(128);
+    expect(loaded.graphics[charsetIdx].getCharPixel(0, 3, 3)).toBe(1);
   });
 
   it('deserializes legacy charset pxp files with 128x128 dimensions', () => {

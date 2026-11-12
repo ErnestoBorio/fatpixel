@@ -247,13 +247,13 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
 
     const listItems = target.querySelectorAll('.graphic-item');
-    expect(listItems.length).toBe(2);
+    expect(listItems.length).toBe(3);
 
     const propsSection = target.querySelector<HTMLElement>('.properties-section');
     expect(propsSection).toBeDefined();
 
-    // Initially sprite is item 0, charset is item 1 (active)
-    const selectCharsetBtn = listItems[1].querySelector<HTMLButtonElement>('.select-btn');
+    // Initially sprite 0 is item 0, sprite 1 is item 1, charset is item 2 (active)
+    const selectCharsetBtn = listItems[2].querySelector<HTMLButtonElement>('.select-btn');
     const selectSpriteBtn = listItems[0].querySelector<HTMLButtonElement>('.select-btn');
 
     // Select sprite
@@ -943,7 +943,7 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
 
     const items = rightPanel?.querySelectorAll('.graphic-item');
-    expect(items?.length).toBe(3);
+    expect(items?.length).toBe(4);
   });
 
   it('verifies palette names and palette panel titles do not state the color count', async () => {
@@ -1885,9 +1885,9 @@ describe('App Graphic actions and mode switching', () => {
 
     // Verify created graphic is 8x8 C64 PETSCII Lower with c64-pepto palette, blue bg (#6) and light blue fg (#14)
     let graphicItems = target.querySelectorAll('.graphic-item');
-    expect(graphicItems.length).toBe(2);
-    expect(graphicItems[1].querySelector('.name')?.textContent).toContain('C64 PETSCII Lower');
-    expect(graphicItems[1].querySelector('.subtext')?.textContent).toContain('8×8');
+    expect(graphicItems.length).toBe(3);
+    expect(graphicItems[2].querySelector('.name')?.textContent).toContain('C64 PETSCII Lower');
+    expect(graphicItems[2].querySelector('.subtext')?.textContent).toContain('8×8');
 
     // 3. Open dropdown again and click CP437 preset
     const arrowBtn2 = target.querySelector<HTMLButtonElement>('.charset-arrow-btn');
@@ -1902,9 +1902,9 @@ describe('App Graphic actions and mode switching', () => {
 
     // Verify created graphic is 9x16 CP437 with cga-cool palette, black bg (#0) and white fg (#3)
     graphicItems = target.querySelectorAll('.graphic-item');
-    expect(graphicItems.length).toBe(3);
-    expect(graphicItems[2].querySelector('.name')?.textContent).toContain('CP437 Charset');
-    expect(graphicItems[2].querySelector('.subtext')?.textContent).toContain('9×16');
+    expect(graphicItems.length).toBe(4);
+    expect(graphicItems[3].querySelector('.name')?.textContent).toContain('CP437 Charset');
+    expect(graphicItems[3].querySelector('.subtext')?.textContent).toContain('9×16');
 
     // 4. Open Graphic menu in MenuBar and click New Charset (Blank)
     const menuButtons = target.querySelectorAll<HTMLButtonElement>('.menu-bar .menu-btn');
@@ -1920,10 +1920,10 @@ describe('App Graphic actions and mode switching', () => {
     blankMenuOption?.click();
     flushSync();
 
-    // Verify 4th graphic is created
+    // Verify 5th graphic is created
     graphicItems = target.querySelectorAll('.graphic-item');
-    expect(graphicItems.length).toBe(4);
-    expect(graphicItems[3].querySelector('.subtext')?.textContent).toContain('8×8');
+    expect(graphicItems.length).toBe(5);
+    expect(graphicItems[4].querySelector('.subtext')?.textContent).toContain('8×8');
   });
 
   it('saves each graphic last used level of zoom and restores it upon selecting that graphic', async () => {
@@ -1945,14 +1945,13 @@ describe('App Graphic actions and mode switching', () => {
     const zoomStatus = target.querySelector<HTMLElement>('.status-bar .zoom-text');
     const zoomG0 = zoomStatus?.textContent;
 
-    // 2. Add a second graphic (+Sprite)
-    const addSpriteBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Sprite"]');
-    addSpriteBtn?.click();
-    flushSync();
-
-    // Verify Graphic 1 is now active
+    // 2. Select Graphic 1 (FatPixel logo)
     const graphicItems = target.querySelectorAll('.graphic-item');
     expect(graphicItems.length).toBe(2);
+
+    const selectG1Btn = graphicItems[1].querySelector<HTMLButtonElement>('.select-btn');
+    selectG1Btn?.click();
+    flushSync();
 
     // Zoom out on Graphic 1 to a different level
     const zoomOutBtn = target.querySelector<HTMLButtonElement>('.zoom-toolbar .zoom-btn[title*="Zoom Out"]');
@@ -1976,7 +1975,6 @@ describe('App Graphic actions and mode switching', () => {
     expect(zoomStatus?.textContent).toBe(zoomG0);
 
     // 4. Select Graphic 1 again
-    const selectG1Btn = graphicItems[1].querySelector<HTMLButtonElement>('.select-btn');
     selectG1Btn?.click();
     flushSync();
 
@@ -2679,10 +2677,8 @@ describe('App Graphic actions and mode switching', () => {
     mount(App, { target });
     flushSync();
 
-    // Add Graphic 2 and Graphic 3
+    // Add sprite 2 so there are 3 graphics (Ghosts 'n' Goblins, FatPixel, sprite 2)
     const addSpriteBtn = target.querySelector<HTMLButtonElement>('.graphics-panel .add-btn');
-    addSpriteBtn?.click();
-    flushSync();
     addSpriteBtn?.click();
     flushSync();
 
@@ -2741,7 +2737,7 @@ describe('App Graphic actions and mode switching', () => {
 
     // Verify item 0 was moved to the end
     const updatedItems = target.querySelectorAll<HTMLDivElement>('.graphics-panel .graphic-item');
-    expect(updatedItems[0].querySelector('.name')?.textContent).toBe('sprite 2');
+    expect(updatedItems[0].querySelector('.name')?.textContent).toBe('FatPixel');
     expect(updatedItems[1].querySelector('.name')?.textContent).toBe('sprite 3');
     expect(updatedItems[2].querySelector('.name')?.textContent).toBe("Ghosts 'n' Goblins");
 
