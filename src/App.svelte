@@ -29,7 +29,6 @@
   import { exportGraphicToCsv } from './model/exportCsv';
   import { exportGraphicBinary } from './model/exportBinary';
   import { createDefaultCharset, type CharsetPresetType } from './model/defaultCharset';
-  import { createLogoSprite } from './model/defaultSprite';
   import { isMac, getShortcuts } from './platform';
   import ImportModal from './ui/ImportModal.svelte';
 
@@ -45,15 +44,6 @@
       if (g.name === 'FatPixel' && g.width === 160 && g.height === 200) {
         g.name = "Ghosts 'n' Goblins";
       }
-      if (g.name === "Ghosts 'n' Goblins" && g.width === 160 && g.height === 200) {
-        p.graphics.push(createLogoSprite());
-      }
-    }
-    const oldLogoIdx = p.graphics.findIndex(
-      (g) => g.name === 'FatPixel' && g.width === 36 && g.height === 17
-    );
-    if (oldLogoIdx >= 0) {
-      p.graphics[oldLogoIdx] = createLogoSprite();
     }
     return p;
   }
