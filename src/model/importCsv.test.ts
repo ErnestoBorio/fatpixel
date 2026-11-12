@@ -4,6 +4,8 @@ import { exportGraphicToCsv } from './exportCsv';
 import { Graphic } from './graphic';
 import { createDefaultSprite, createLogoSprite } from './defaultSprite';
 import { Project } from './project';
+import { getBuiltinPalette } from './palette';
+import { slotColor } from './render';
 
 describe('importCsv', () => {
   it('parses basic CSV pixel grid with Fatpixel header into a Graphic sprite', () => {
@@ -65,17 +67,25 @@ describe('importCsv', () => {
     expect(logo.name).toBe('FatPixel');
     expect(logo.width).toBe(36);
     expect(logo.height).toBe(17);
-    expect(logo.bpp).toBe(8);
-    expect(logo.depth).toBe(256);
+    expect(logo.bpp).toBe(2);
+    expect(logo.depth).toBe(4);
     expect(logo.pixelAspectRatio).toBe('1:1');
-    expect(logo.palette.id).toBe('vga');
+    expect(logo.palette.id).toBe('drean-64');
+    expect(logo.slots).toEqual([1, 0, 9, 7]);
     expect(logo.pixels.length).toBe(36 * 17);
 
     // Verify key pixel indices in logo
-    expect(logo.get(0, 0)).toBe(0); // transparent background
-    expect(logo.get(16, 0)).toBe(16); // black outline top
-    expect(logo.get(18, 5)).toBe(15); // white eye
-    expect(logo.get(16, 4)).toBe(130); // brown fur
+    expect(logo.get(0, 0)).toBe(0); // blue background (slot 0 -> color 1)
+    expect(logo.get(16, 0)).toBe(1); // black outline top (slot 1 -> color 0)
+    expect(logo.get(18, 5)).toBe(3); // white eye (slot 3 -> color 7)
+    expect(logo.get(16, 4)).toBe(2); // brown fur (slot 2 -> color 9)
+
+    // Verify rendered colors via Drean 64 palette
+    const dreanPal = getBuiltinPalette('drean-64')!;
+    expect(slotColor(logo, dreanPal, 0)).toEqual({ r: 0, g: 0, b: 255 }); // Blue background
+    expect(slotColor(logo, dreanPal, 1)).toEqual({ r: 0, g: 0, b: 0 });   // Black outline
+    expect(slotColor(logo, dreanPal, 2)).toEqual({ r: 139, g: 69, b: 19 }); // Brown fur
+    expect(slotColor(logo, dreanPal, 3)).toEqual({ r: 255, g: 255, b: 255 }); // White eye
   });
 
   it('initializes a new Project with the default sprites', () => {
@@ -94,9 +104,11 @@ describe('importCsv', () => {
     expect(logoGraphic.name).toBe('FatPixel');
     expect(logoGraphic.width).toBe(36);
     expect(logoGraphic.height).toBe(17);
-    expect(logoGraphic.bpp).toBe(8);
+    expect(logoGraphic.bpp).toBe(2);
+    expect(logoGraphic.depth).toBe(4);
     expect(logoGraphic.pixelAspectRatio).toBe('1:1');
-    expect(logoGraphic.palette.id).toBe('vga');
+    expect(logoGraphic.palette.id).toBe('drean-64');
+    expect(logoGraphic.slots).toEqual([1, 0, 9, 7]);
   });
 
   it('throws an error on empty CSV', () => {

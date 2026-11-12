@@ -12,6 +12,7 @@ export interface CsvImportOptions {
   paletteId?: string;
   pixelAspectRatio?: PixelAspectRatio;
   bpp?: Bpp;
+  slots?: number[];
 }
 
 export interface FatpixelCsvHeader {
@@ -23,6 +24,7 @@ export interface FatpixelCsvHeader {
   pixelAspectRatio: PixelAspectRatio;
   paletteId: string;
   charsetId?: string;
+  slots?: number[];
 }
 
 /**
@@ -63,10 +65,23 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
   const paletteId = foundPal ? foundPal.id : DEFAULT_PALETTE_ID;
 
   let charsetId: string | undefined;
+  let slots: number[] | undefined;
   if (parts.length >= 8) {
-    const csPart = parts[7].trim();
-    if (csPart.toLowerCase().startsWith('charset:')) {
-      charsetId = csPart.substring(8).trim();
+    for (let i = 7; i < parts.length; i++) {
+      const p = parts[i].trim();
+      const pLower = p.toLowerCase();
+      if (pLower.startsWith('charset:')) {
+        charsetId = p.substring(8).trim();
+      } else if (pLower.startsWith('slots:')) {
+        const parsedSlots = p
+          .substring(6)
+          .split(',')
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => !isNaN(n));
+        if (parsedSlots.length > 0) {
+          slots = parsedSlots;
+        }
+      }
     }
   }
 
@@ -79,6 +94,7 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
     pixelAspectRatio,
     paletteId,
     charsetId,
+    slots,
   };
 }
 
@@ -123,7 +139,7 @@ export function parseCsvToGraphic(
   const depth = depthFromBpp(bpp);
   const aspect = options?.pixelAspectRatio ?? header.pixelAspectRatio;
   const paletteId = options?.paletteId ?? header.paletteId;
-  const slots = Array.from({ length: depth }, (_, i) => i);
+  const slots = options?.slots ?? header.slots ?? Array.from({ length: depth }, (_, i) => i);
 
   if (header.kind === 'screen') {
     const cols = header.width;

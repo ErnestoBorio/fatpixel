@@ -17,15 +17,21 @@ export function createDefaultSprite(): Graphic {
 }
 
 /**
- * Creates the default FatPixel logo sprite (36×17, 8 bpp, 1:1 pixel aspect ratio, VGA 256 palette).
+ * Creates the default FatPixel logo sprite (36×17, 2 bpp, 1:1 pixel aspect ratio, Drean 64 palette, blue background).
  */
 export function createLogoSprite(): Graphic {
-  return parseCsvToGraphic(logoSpriteCsv, {
+  const g = parseCsvToGraphic(logoSpriteCsv, {
     name: 'FatPixel',
-    paletteId: 'vga',
+    paletteId: 'drean-64',
     pixelAspectRatio: '1:1',
-    bpp: 8,
+    bpp: 2,
+    slots: [1, 0, 9, 7],
   });
+  g.palette = { kind: 'builtin', id: 'drean-64' };
+  g.bpp = 2;
+  g.depth = 4;
+  g.slots = [1, 0, 9, 7];
+  return g;
 }
 
 /**

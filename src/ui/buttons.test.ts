@@ -2776,7 +2776,8 @@ describe('App Graphic actions and mode switching', () => {
     // Record palette settings before deleting last graphic
     const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
     const palValueBefore = palSelect?.value;
-    expect(target.querySelector('.palette-panel .color-map-canvas')).not.toBeNull();
+    expect(palValueBefore).toBe('drean-64');
+    expect(target.querySelector('.palette-panel .palette-grid')).not.toBeNull();
     const activeSwatchesBefore = target.querySelectorAll('.palette-panel .swatch').length;
     expect(activeSwatchesBefore).toBe(2);
 
@@ -2793,7 +2794,7 @@ describe('App Graphic actions and mode switching', () => {
 
     // Palette panel settings remain from the last selected graphic
     expect(target.querySelector<HTMLSelectElement>('.palette-select')?.value).toBe(palValueBefore);
-    expect(target.querySelector('.palette-panel .color-map-canvas')).not.toBeNull();
+    expect(target.querySelector('.palette-panel .palette-grid')).not.toBeNull();
     const activeSwatchesAfter = target.querySelectorAll('.palette-panel .swatch').length;
     expect(activeSwatchesAfter).toBe(activeSwatchesBefore);
 
@@ -2825,6 +2826,55 @@ describe('App Graphic actions and mode switching', () => {
     flushSync();
     expect(target.querySelectorAll('.graphic-item').length).toBe(1);
     expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
+  });
+
+  it('creates FatPixel default sprite with Drean 64 palette, 2bpp, and blue background', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    const graphicItems = target.querySelectorAll('.graphic-item');
+    expect(graphicItems.length).toBe(2);
+
+    // Graphic 1 is FatPixel
+    const g1Name = graphicItems[1].querySelector('.name')?.textContent;
+    expect(g1Name).toBe('FatPixel');
+
+    // Select FatPixel
+    const selectG1Btn = graphicItems[1].querySelector<HTMLButtonElement>('.select-btn');
+    selectG1Btn?.click();
+    flushSync();
+
+    // Verify status bar shows 2 bpp and 1:1, 36 × 17
+    const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
+    expect(statusDim?.textContent).toContain('36 × 17');
+    expect(statusDim?.textContent).toContain('2 bpp · 1:1');
+
+    // Verify palette select is Drean 64
+    const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
+    expect(palSelect?.value).toBe('drean-64');
+
+    // Verify 4 color slots are displayed in PalettePanel
+    const slotCards = target.querySelectorAll<HTMLButtonElement>('.palette-panel .slot-card');
+    expect(slotCards.length).toBe(4);
+
+    // Slot 0 preview should be Blue (#0000ff)
+    const slot0Preview = slotCards[0].querySelector<HTMLElement>('.slot-color-preview');
+    expect(slot0Preview?.style.backgroundColor.toLowerCase()).toBe('#0000ff');
+
+    // Slot 1 preview should be Black (#000000)
+    const slot1Preview = slotCards[1].querySelector<HTMLElement>('.slot-color-preview');
+    expect(slot1Preview?.style.backgroundColor.toLowerCase()).toBe('#000000');
+
+    // Slot 2 preview should be Brown (#8b4513)
+    const slot2Preview = slotCards[2].querySelector<HTMLElement>('.slot-color-preview');
+    expect(slot2Preview?.style.backgroundColor.toLowerCase()).toBe('#8b4513');
+
+    // Slot 3 preview should be White (#ffffff)
+    const slot3Preview = slotCards[3].querySelector<HTMLElement>('.slot-color-preview');
+    expect(slot3Preview?.style.backgroundColor.toLowerCase()).toBe('#ffffff');
   });
 });
 
