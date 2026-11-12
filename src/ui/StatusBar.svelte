@@ -11,7 +11,7 @@
     savedLocally = true,
     activeCharIndex = 0,
   } = $props<{
-    graphic: Graphic;
+    graphic?: Graphic | null;
     projectRevision?: number;
     hoverPt?: { x: number; y: number } | null;
     zoom?: number;
@@ -21,6 +21,7 @@
   }>();
 
   let modeStr = $derived.by(() => {
+    if (!graphic) return '';
     projectRevision;
     const bpp = graphic.bpp;
     const aspect = graphic.pixelAspectRatio;
@@ -28,6 +29,7 @@
   });
 
   let dimText = $derived.by(() => {
+    if (!graphic) return '—';
     projectRevision;
     if (graphic.isScreen()) {
       const info = graphic.screenInfo();
@@ -37,7 +39,7 @@
   });
 
   let hoverText = $derived.by(() => {
-    if (!hoverPt) return '—';
+    if (!graphic || !hoverPt) return '—';
     const { x, y } = hoverPt;
     if (graphic.isScreen()) {
       const charCode = graphic.getScreenChar(x, y);

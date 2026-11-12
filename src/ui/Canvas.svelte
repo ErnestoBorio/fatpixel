@@ -43,7 +43,7 @@
     onClear,
   } = $props<{
     project?: Project;
-    graphic: Graphic;
+    graphic?: Graphic | null;
     palette: Palette;
     projectRevision?: number;
     tool?: ToolType;
@@ -189,22 +189,22 @@
 
   let graphicWidth = $derived.by(() => {
     projectRevision;
-    return graphic.width;
+    return graphic?.width ?? 0;
   });
   let graphicHeight = $derived.by(() => {
     projectRevision;
-    return graphic.height;
+    return graphic?.height ?? 0;
   });
 
-  let isCharset = $derived(graphic.isCharset());
-  let isScreen = $derived(graphic.isScreen());
+  let isCharset = $derived(graphic ? graphic.isCharset() : false);
+  let isScreen = $derived(graphic ? graphic.isScreen() : false);
   let screenInfo = $derived.by(() => {
     projectRevision;
-    return graphic.screenInfo();
+    return graphic ? graphic.screenInfo() : null;
   });
   let linkedCharset = $derived.by(() => {
     projectRevision;
-    return project && isScreen ? project.findCharsetForScreen(graphic) : null;
+    return project && isScreen && graphic ? project.findCharsetForScreen(graphic) : null;
   });
   let availableCharsets = $derived.by(() => {
     projectRevision;
@@ -243,7 +243,7 @@
   let cellCharAspect = $derived(
     linkedCharset
       ? (linkedCharset.pixelAspectRatio === '2:1' || linkedCharset.pixelMode === 'wide' ? 2.0 : 1.0)
-      : (graphic.pixelAspectRatio === '2:1' || graphic.pixelMode === 'wide' ? 2.0 : 1.0)
+      : (graphic?.pixelAspectRatio === '2:1' || graphic?.pixelMode === 'wide' ? 2.0 : 1.0)
   );
 
   let inspectedCharIndex = $derived(
@@ -541,7 +541,7 @@
   }
 
   export function recalculateOffsets() {
-    if (!containerElem) return;
+    if (!containerElem || !graphic) return;
     const zoom = ZOOM_LEVELS[zoomIndex];
     const pxW = zoom * drawAspect;
     const pxH = zoom;
@@ -644,6 +644,7 @@
   }
 
   export function redraw() {
+    if (!graphic) return;
     redrawMainCanvas();
     if (isCharset || isScreen) {
       redrawSheetCanvas();

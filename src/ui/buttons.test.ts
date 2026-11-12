@@ -2745,6 +2745,87 @@ describe('App Graphic actions and mode switching', () => {
     expect(updatedItems[2].classList.contains('dragging')).toBe(false);
     expect(updatedItems[2].classList.contains('drop-after')).toBe(false);
   });
+
+  it('allows deleting the last remaining graphic, blanks the main graphic view, retains palette settings, and restores canvas on creating a new graphic or undoing', async () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Initially 2 graphics
+    let listItems = target.querySelectorAll('.graphic-item');
+    expect(listItems.length).toBe(2);
+    expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
+
+    // Delete the first graphic
+    let delBtns = target.querySelectorAll<HTMLButtonElement>('.delete-btn');
+    expect(delBtns.length).toBe(2);
+    delBtns[0].click();
+    flushSync();
+
+    // Now 1 graphic remains
+    listItems = target.querySelectorAll('.graphic-item');
+    expect(listItems.length).toBe(1);
+    expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
+
+    // The delete button must still be available for the only remaining graphic
+    delBtns = target.querySelectorAll<HTMLButtonElement>('.delete-btn');
+    expect(delBtns.length).toBe(1);
+
+    // Record palette settings before deleting last graphic
+    const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
+    const palValueBefore = palSelect?.value;
+    expect(target.querySelector('.palette-panel .color-map-canvas')).not.toBeNull();
+    const activeSwatchesBefore = target.querySelectorAll('.palette-panel .swatch').length;
+    expect(activeSwatchesBefore).toBe(2);
+
+    // Delete the last remaining graphic
+    delBtns[0].click();
+    flushSync();
+
+    // Verify graphics list is empty
+    listItems = target.querySelectorAll('.graphic-item');
+    expect(listItems.length).toBe(0);
+
+    // Main graphic view must NOT show anything (no canvas rendered)
+    expect(target.querySelector('.canvas-area canvas')).toBeNull();
+
+    // Palette panel settings remain from the last selected graphic
+    expect(target.querySelector<HTMLSelectElement>('.palette-select')?.value).toBe(palValueBefore);
+    expect(target.querySelector('.palette-panel .color-map-canvas')).not.toBeNull();
+    const activeSwatchesAfter = target.querySelectorAll('.palette-panel .swatch').length;
+    expect(activeSwatchesAfter).toBe(activeSwatchesBefore);
+
+    // Status bar displays "—" for dimensions and does not throw
+    const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
+    expect(statusDim?.textContent).toBe('—');
+
+    // Create a new graphic (+Sprite)
+    const addSpriteBtn = target.querySelector<HTMLButtonElement>('.add-btn[title*="Sprite"]');
+    expect(addSpriteBtn).toBeDefined();
+    addSpriteBtn?.click();
+    flushSync();
+
+    // New graphic created and canvas view is restored
+    listItems = target.querySelectorAll('.graphic-item');
+    expect(listItems.length).toBe(1);
+    expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
+
+    // Now test Undo: delete the newly created graphic to return to 0 graphics
+    const newDelBtn = target.querySelector<HTMLButtonElement>('.delete-btn');
+    expect(newDelBtn).toBeDefined();
+    newDelBtn?.click();
+    flushSync();
+    expect(target.querySelectorAll('.graphic-item').length).toBe(0);
+    expect(target.querySelector('.canvas-area canvas')).toBeNull();
+
+    // Undo restores the deleted graphic and canvas
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
+    flushSync();
+    expect(target.querySelectorAll('.graphic-item').length).toBe(1);
+    expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
+  });
 });
 
 

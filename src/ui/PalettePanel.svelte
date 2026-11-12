@@ -18,7 +18,7 @@
     onColorChange,
     onPaletteSelect,
   } = $props<{
-    graphic: Graphic;
+    graphic?: Graphic | null;
     palette: Palette;
     projectRevision?: number;
     primary: number;
@@ -37,6 +37,7 @@
 
   let isDirect = $derived.by(() => {
     projectRevision;
+    if (!graphic) return true;
     return (
       graphic.depth === 256 ||
       graphic.bpp === 8 ||
@@ -46,6 +47,7 @@
   });
 
   $effect(() => {
+    if (!graphic) return;
     // In 1bpp mode (depth 2) with slots, slot 0 is strictly for right-button, primary must be slot 1
     if (!isDirect && graphic.depth === 2 && primary === 0) {
       primary = 1;
@@ -54,18 +56,18 @@
 
   let graphicDepth = $derived.by(() => {
     projectRevision;
-    return graphic.depth;
+    return graphic?.depth ?? (palette.colors.length === 256 ? 256 : Math.min(16, palette.colors.length));
   });
 
   let graphicSlots = $derived.by(() => {
     projectRevision;
-    return [...graphic.slots];
+    return graphic ? [...graphic.slots] : [];
   });
 
   let priRgb = $derived.by(() => {
     projectRevision;
     graphicSlots;
-    if (isDirect) {
+    if (isDirect || !graphic) {
       return palette.colors[primary % palette.colors.length] ?? palette.colors[0];
     }
     return slotColor(graphic, palette, primary);
@@ -74,7 +76,7 @@
   let secRgb = $derived.by(() => {
     projectRevision;
     graphicSlots;
-    if (isDirect) {
+    if (isDirect || !graphic) {
       return palette.colors[secondary % palette.colors.length] ?? palette.colors[0];
     }
     return slotColor(graphic, palette, 0);
@@ -82,12 +84,15 @@
 
   function setSlotColor(slotIdx: number, paletteIndex: number) {
     onBeforeChange?.();
-    graphic.slots[slotIdx] = paletteIndex;
-    graphic.slots = [...graphic.slots];
+    if (graphic) {
+      graphic.slots[slotIdx] = paletteIndex;
+      graphic.slots = [...graphic.slots];
+    }
     onColorChange?.();
   }
 
   function getSlotColor(idx: number, _slots: number[]) {
+    if (!graphic) return palette.colors[idx % palette.colors.length] ?? palette.colors[0];
     return slotColor(graphic, palette, idx);
   }
 

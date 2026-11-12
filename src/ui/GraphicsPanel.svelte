@@ -624,15 +624,13 @@
               >
                 ⧉
               </button>
-              {#if project.graphics.length > 1}
-                <button
-                  class="icon-btn delete-btn"
-                  title="Delete (Undoable)"
-                  onclick={() => onDeleteGraphic?.(idx)}
-                >
-                  ×
-                </button>
-              {/if}
+              <button
+                class="icon-btn delete-btn"
+                title="Delete (Undoable)"
+                onclick={() => onDeleteGraphic?.(idx)}
+              >
+                ×
+              </button>
             </div>
           </div>
         {/each}

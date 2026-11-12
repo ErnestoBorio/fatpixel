@@ -12,7 +12,7 @@
   import MenuBar from './ui/MenuBar.svelte';
   import StatusBar from './ui/StatusBar.svelte';
   import HelpModal, { type HelpTab } from './ui/HelpModal.svelte';
-  import { defaultPalette } from './model/palette';
+  import { defaultPalette, type Palette } from './model/palette';
   import {
     saveAllToStorage,
     loadAllFromStorage,
@@ -99,17 +99,25 @@
   let hoverPt = $state<Point | null>(null);
   let clipboardHasItem = $state(false);
 
-  let lastActiveGraphic: Graphic | null = null;
+  let lastActiveGraphic = $state<Graphic | null>(initialProject.graphics[0] ?? null);
+  let lastActivePalette = $state<Palette>(
+    initialProject.graphics[0] ? initialProject.paletteOf(initialProject.graphics[0]) : defaultPalette()
+  );
+  let lastActiveGraphicRef: Graphic | null = null;
 
   // Restore saved zoom level when selecting / switching to a different graphic
   $effect(() => {
     const current = activeGraphic;
-    if (current && current !== lastActiveGraphic) {
+    if (current) {
       lastActiveGraphic = current;
-      if (current.zoomIndex !== undefined) {
-        zoomIndex = current.zoomIndex;
-      } else {
-        current.zoomIndex = untrack(() => zoomIndex);
+      lastActivePalette = project.paletteOf(current);
+      if (current !== lastActiveGraphicRef) {
+        lastActiveGraphicRef = current;
+        if (current.zoomIndex !== undefined) {
+          zoomIndex = current.zoomIndex;
+        } else {
+          current.zoomIndex = untrack(() => zoomIndex);
+        }
       }
     }
   });
@@ -153,13 +161,16 @@
 
   let activeGraphic = $derived.by(() => {
     stateVersion;
-    return project.graphics[activeGraphicIndex] ?? project.graphics[0];
+    if (project.graphics.length === 0) return null;
+    return project.graphics[activeGraphicIndex] ?? project.graphics[0] ?? null;
   });
 
   let activePalette = $derived.by(() => {
     stateVersion;
-    const g = project.graphics[activeGraphicIndex] ?? project.graphics[0];
-    return g ? project.paletteOf(g) : defaultPalette();
+    if (activeGraphic) {
+      return project.paletteOf(activeGraphic);
+    }
+    return lastActivePalette;
   });
 
 
@@ -216,17 +227,22 @@
     stateVersion++;
     markDirty();
     saveNow();
-    canvasRef?.recalculateOffsets();
-    canvasRef?.redraw();
+    if (activeGraphic) {
+      canvasRef?.recalculateOffsets();
+      canvasRef?.redraw();
+    }
   }
 
   function handlePaletteSelect(paletteId: string) {
-    const g = project.graphics[activeGraphicIndex];
+    const g = project.graphics[activeGraphicIndex] ?? lastActiveGraphic;
     if (g) {
-      pushHistorySnapshot();
+      if (project.graphics[activeGraphicIndex]) {
+        pushHistorySnapshot();
+      }
       g.palette = { kind: 'builtin', id: paletteId };
       const pal = project.paletteOf(g);
       if (pal) {
+        lastActivePalette = pal;
         const palCount = pal.colors.length;
         const bppMax = 1 << g.bpp;
         if (palCount === 256) {
@@ -291,11 +307,14 @@
 
   let isDirect = $derived.by(() => {
     stateVersion;
-    return activeGraphic.bpp === 8 || activePalette.colors.length === 256 || (1 << activeGraphic.bpp) === activePalette.colors.length;
+    const g = activeGraphic ?? lastActiveGraphic;
+    if (!g) return true;
+    return g.bpp === 8 || activePalette.colors.length === 256 || (1 << g.bpp) === activePalette.colors.length;
   });
 
   $effect(() => {
     stateVersion;
+    const g = activeGraphic ?? lastActiveGraphic;
     if (isDirect) {
       if (primary >= activePalette.colors.length) {
         primary = Math.max(0, activePalette.colors.length - 1);
@@ -303,13 +322,13 @@
       if (secondary >= activePalette.colors.length) {
         secondary = Math.max(0, activePalette.colors.length - 1);
       }
-    } else {
+    } else if (g) {
       // In 1bpp mode (depth 2), slot 0 is strictly for right-button, primary must be slot 1
-      if (activeGraphic.depth === 2 && primary === 0) {
+      if (g.depth === 2 && primary === 0) {
         primary = 1;
       }
-      if (primary >= activeGraphic.depth) {
-        primary = Math.max(1, activeGraphic.depth - 1);
+      if (primary >= g.depth) {
+        primary = Math.max(1, g.depth - 1);
       }
     }
   });
@@ -488,6 +507,7 @@
   }
 
   function exportPng() {
+    if (!activeGraphic) return;
     const canvas = document.createElement('canvas');
     const w = activeGraphic.sheetWidth();
     const h = activeGraphic.sheetHeight();
@@ -513,6 +533,7 @@
   }
 
   function exportCsv() {
+    if (!activeGraphic) return;
     const csv = exportGraphicToCsv(activeGraphic);
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -524,6 +545,7 @@
   }
 
   function exportBinary() {
+    if (!activeGraphic) return;
     const bin = exportGraphicBinary(activeGraphic);
     const blob = new Blob([bin.buffer as ArrayBuffer], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
@@ -595,14 +617,20 @@
   }
 
   function deleteGraphic(idx: number) {
-    if (project.graphics.length <= 1) return;
+    if (idx < 0 || idx >= project.graphics.length) return;
+    if (activeGraphic) {
+      lastActiveGraphic = activeGraphic;
+      lastActivePalette = project.paletteOf(activeGraphic);
+    }
     pushHistorySnapshot();
     project.graphics = project.graphics.filter((_, i) => i !== idx);
-    if (activeGraphicIndex >= project.graphics.length) {
+    if (project.graphics.length === 0) {
+      activeGraphicIndex = 0;
+    } else if (activeGraphicIndex >= project.graphics.length) {
       activeGraphicIndex = project.graphics.length - 1;
     }
     notifyGraphicChange();
-    if (activeGraphic?.zoomIndex === undefined) {
+    if (activeGraphic && activeGraphic.zoomIndex === undefined) {
       canvasRef?.fitToWindow();
     }
   }
@@ -631,6 +659,7 @@
   }
 
   function handleClear() {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     canvasRef?.deselect();
     pushHistorySnapshot();
@@ -643,12 +672,14 @@
   }
 
   function handleCopy() {
+    if (!activeGraphic) return;
     const sel = canvasRef?.getSelection();
     copyFromGraphic(activeGraphic, activePalette, sel, activeCharIndex);
     clipboardHasItem = true;
   }
 
   function handlePaste() {
+    if (!activeGraphic) return;
     const item = getMemoryClipboard();
     if (!item) return;
     if (canvasRef) {
@@ -665,6 +696,7 @@
   }
 
   function handleInvert() {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     if (activeGraphic.depth !== 2) return;
     pushHistorySnapshot();
@@ -677,6 +709,7 @@
   }
 
   function handleShift(dx: number, dy: number) {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -686,6 +719,7 @@
   }
 
   function handleRotate(clockwise: boolean) {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -695,6 +729,7 @@
   }
 
   function handleMirrorH() {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -704,6 +739,7 @@
   }
 
   function handleMirrorV() {
+    if (!activeGraphic) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -713,7 +749,7 @@
   }
 
   function navigateCharset(dCol: number, dRow: number) {
-    if (!activeGraphic.isCharset()) return;
+    if (!activeGraphic || !activeGraphic.isCharset()) return;
     if (canvasRef?.hasFloatingPaste()) {
       canvasRef.cancelFloatingPaste();
     }
@@ -791,7 +827,7 @@
         return;
       }
       // Delete / Backspace to clear only works for characters in charsets, not for screens or sprites
-      if (activeGraphic.isCharset()) {
+      if (activeGraphic?.isCharset()) {
         e.preventDefault();
         handleClear();
       }
@@ -840,7 +876,7 @@
         e.preventDefault();
         openProject();
       } else if (e.key.toLowerCase() === 'k') {
-        if (activeGraphic.isCharset()) {
+        if (activeGraphic?.isCharset()) {
           e.preventDefault();
           handleClear();
         }
@@ -875,25 +911,25 @@
       }
       switch (e.key) {
         case 'ArrowLeft':
-          if (activeGraphic.isCharset()) {
+          if (activeGraphic?.isCharset()) {
             e.preventDefault();
             navigateCharset(-1, 0);
           }
           break;
         case 'ArrowRight':
-          if (activeGraphic.isCharset()) {
+          if (activeGraphic?.isCharset()) {
             e.preventDefault();
             navigateCharset(1, 0);
           }
           break;
         case 'ArrowUp':
-          if (activeGraphic.isCharset()) {
+          if (activeGraphic?.isCharset()) {
             e.preventDefault();
             navigateCharset(0, -1);
           }
           break;
         case 'ArrowDown':
-          if (activeGraphic.isCharset()) {
+          if (activeGraphic?.isCharset()) {
             e.preventDefault();
             navigateCharset(0, 1);
           }
@@ -964,7 +1000,7 @@
         case 'G': showGrid = !showGrid; break;
         case 'x':
         case 'X': {
-          if (activeGraphic.depth === 2) {
+          if (activeGraphic?.depth === 2) {
             // In hi-res mode, slot 0 cannot be selected as primary draw slot
             break;
           }
@@ -1060,7 +1096,7 @@
     canRedo={historyVersion >= 0 && history.canRedo()}
     canPaste={clipboardHasItem}
     canDeselect={canvasRef?.hasSelection?.() || canvasRef?.hasFloatingPaste?.()}
-    canInvert={activeGraphic.depth === 2}
+    canInvert={activeGraphic ? activeGraphic.depth === 2 : false}
     {showGrid}
     {showLeftPanel}
     {showRightPanel}
@@ -1140,7 +1176,7 @@
         bind:brushShape
         bind:brushSize
         bind:fillMode
-        canInvert={activeGraphic.depth === 2}
+        canInvert={activeGraphic ? activeGraphic.depth === 2 : false}
         isScreen={activeGraphic?.isScreen() ?? false}
         isCharset={activeGraphic?.isCharset() ?? false}
         onClear={handleClear}
@@ -1154,31 +1190,33 @@
 
     <!-- Center Drawing Canvas -->
     <main class="canvas-area">
-      <Canvas
-        bind:this={canvasRef}
-        {project}
-        graphic={activeGraphic}
-        palette={activePalette}
-        projectRevision={stateVersion}
-        bind:tool
-        {brushShape}
-        {brushSize}
-        {fillMode}
-        bind:primary
-        bind:secondary
-        bind:activeCharIndex
-        bind:zoomIndex
-        {showGrid}
-        onSnapshot={pushHistorySnapshot}
-        onPixelChange={markDirty}
-        onColorChange={notifyGraphicChange}
-        onStrokeEnd={() => {
-          stateVersion++;
-          saveNow();
-        }}
-        onHoverChange={(pt) => (hoverPt = pt)}
-        onClear={handleClear}
-      />
+      {#if activeGraphic}
+        <Canvas
+          bind:this={canvasRef}
+          {project}
+          graphic={activeGraphic}
+          palette={activePalette}
+          projectRevision={stateVersion}
+          bind:tool
+          {brushShape}
+          {brushSize}
+          {fillMode}
+          bind:primary
+          bind:secondary
+          bind:activeCharIndex
+          bind:zoomIndex
+          {showGrid}
+          onSnapshot={pushHistorySnapshot}
+          onPixelChange={markDirty}
+          onColorChange={notifyGraphicChange}
+          onStrokeEnd={() => {
+            stateVersion++;
+            saveNow();
+          }}
+          onHoverChange={(pt) => (hoverPt = pt)}
+          onClear={handleClear}
+        />
+      {/if}
     </main>
 
     <!-- Floating toggle button to restore Right Panel if collapsed -->
@@ -1211,7 +1249,7 @@
 
       <div class="right-panel-content">
         <PalettePanel
-          graphic={activeGraphic}
+          graphic={activeGraphic ?? lastActiveGraphic}
           palette={activePalette}
           projectRevision={stateVersion}
           bind:primary
