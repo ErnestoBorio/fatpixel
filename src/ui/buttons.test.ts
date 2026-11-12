@@ -2847,10 +2847,10 @@ describe('App Graphic actions and mode switching', () => {
     selectG1Btn?.click();
     flushSync();
 
-    // Verify status bar shows 2 bpp and 1:1, 36 × 17
+    // Verify status bar shows 2 bpp and 2:1, 18 × 17
     const statusDim = target.querySelector<HTMLElement>('.status-bar .dim-text');
-    expect(statusDim?.textContent).toContain('36 × 17');
-    expect(statusDim?.textContent).toContain('2 bpp · 1:1');
+    expect(statusDim?.textContent).toContain('18 × 17');
+    expect(statusDim?.textContent).toContain('2 bpp · 2:1');
 
     // Verify palette select is Drean 64
     const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');

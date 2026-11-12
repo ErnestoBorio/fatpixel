@@ -65,20 +65,20 @@ describe('importCsv', () => {
   it('parses the default FatPixel logo sprite correctly', () => {
     const logo = createLogoSprite();
     expect(logo.name).toBe('FatPixel');
-    expect(logo.width).toBe(36);
+    expect(logo.width).toBe(18);
     expect(logo.height).toBe(17);
     expect(logo.bpp).toBe(2);
     expect(logo.depth).toBe(4);
-    expect(logo.pixelAspectRatio).toBe('1:1');
+    expect(logo.pixelAspectRatio).toBe('2:1');
     expect(logo.palette.id).toBe('drean-64');
     expect(logo.slots).toEqual([1, 0, 9, 7]);
-    expect(logo.pixels.length).toBe(36 * 17);
+    expect(logo.pixels.length).toBe(18 * 17);
 
-    // Verify key pixel indices in logo
+    // Verify key pixel indices in logo (18x17)
     expect(logo.get(0, 0)).toBe(0); // blue background (slot 0 -> color 1)
-    expect(logo.get(16, 0)).toBe(1); // black outline top (slot 1 -> color 0)
-    expect(logo.get(18, 5)).toBe(3); // white eye (slot 3 -> color 7)
-    expect(logo.get(16, 4)).toBe(2); // brown fur (slot 2 -> color 9)
+    expect(logo.get(8, 0)).toBe(1); // black outline top (slot 1 -> color 0)
+    expect(logo.get(9, 5)).toBe(3); // white eye (slot 3 -> color 7)
+    expect(logo.get(8, 4)).toBe(2); // brown fur (slot 2 -> color 9)
 
     // Verify rendered colors via Drean 64 palette
     const dreanPal = getBuiltinPalette('drean-64')!;
@@ -102,11 +102,11 @@ describe('importCsv', () => {
 
     const logoGraphic = project.graphics[1];
     expect(logoGraphic.name).toBe('FatPixel');
-    expect(logoGraphic.width).toBe(36);
+    expect(logoGraphic.width).toBe(18);
     expect(logoGraphic.height).toBe(17);
     expect(logoGraphic.bpp).toBe(2);
     expect(logoGraphic.depth).toBe(4);
-    expect(logoGraphic.pixelAspectRatio).toBe('1:1');
+    expect(logoGraphic.pixelAspectRatio).toBe('2:1');
     expect(logoGraphic.palette.id).toBe('drean-64');
     expect(logoGraphic.slots).toEqual([1, 0, 9, 7]);
   });

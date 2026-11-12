@@ -50,7 +50,7 @@
       }
     }
     const oldLogoIdx = p.graphics.findIndex(
-      (g) => g.name === 'FatPixel' && g.width === 36 && g.height === 17 && g.bpp === 8
+      (g) => g.name === 'FatPixel' && g.width === 36 && g.height === 17
     );
     if (oldLogoIdx >= 0) {
       p.graphics[oldLogoIdx] = createLogoSprite();
