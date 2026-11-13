@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, tick } from 'svelte';
   import { Project } from './model/project';
   import { Graphic } from './model/graphic';
   import { History, type ProjectSnapshot, cloneProjectSnapshot } from './model/history';
@@ -36,6 +36,11 @@
 
   function migrateInitialProject(p: Project | null): Project {
     if (!p) return new Project();
+    for (const g of p.graphics) {
+      if (g.isScreen() && g.zoomIndex !== undefined && g.zoomIndex > 4) {
+        delete g.zoomIndex;
+      }
+    }
     if (p.graphics.length === 1) {
       const g = p.graphics[0];
       if (g.name === 'sprite 1' && g.width === 24 && g.height === 21 && !g.hasDrawnPixels()) {
@@ -81,14 +86,18 @@
   let secondary = $state(initialSettings.secondary ?? defaultSec);
   let showGrid = $state(initialSettings.showGrid ?? true);
   let zoomIndex = $state(
-    initialProject.graphics[
-      Math.min(
-        Math.max(0, initialSettings.activeGraphicIndex ?? 0),
-        Math.max(0, initialProject.graphics.length - 1)
-      )
-    ]?.zoomIndex ??
-    initialSettings.zoomIndex ??
-    7
+    (() => {
+      const g = initialProject.graphics[
+        Math.min(
+          Math.max(0, initialSettings.activeGraphicIndex ?? 0),
+          Math.max(0, initialProject.graphics.length - 1)
+        )
+      ];
+      if (g?.isScreen()) {
+        return g.zoomIndex !== undefined && g.zoomIndex <= 4 ? g.zoomIndex : 1;
+      }
+      return g?.zoomIndex ?? initialSettings.zoomIndex ?? 7;
+    })()
   );
   let isDirty = $state(false);
   let savedLocally = $state(true);
@@ -109,10 +118,12 @@
       lastActivePalette = project.paletteOf(current);
       if (current !== lastActiveGraphicRef) {
         lastActiveGraphicRef = current;
-        if (current.zoomIndex !== undefined) {
+        if (current.zoomIndex !== undefined && (!current.isScreen() || current.zoomIndex <= 4)) {
           zoomIndex = current.zoomIndex;
         } else {
-          current.zoomIndex = untrack(() => zoomIndex);
+          tick().then(() => {
+            canvasRef?.fitToWindow();
+          });
         }
       }
     }
@@ -252,6 +263,9 @@
           else if (palCount >= 4) newBpp = 2;
           else newBpp = 1;
           g.setBpp(newBpp);
+        }
+        if (g.slots && g.slots.length > 0) {
+          g.slots = g.slots.map((s) => s % palCount);
         }
       }
     }

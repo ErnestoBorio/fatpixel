@@ -2876,6 +2876,99 @@ describe('App Graphic actions and mode switching', () => {
     const slot3Preview = slotCards[3].querySelector<HTMLElement>('.slot-color-preview');
     expect(slot3Preview?.style.backgroundColor.toLowerCase()).toBe('#ffffff');
   });
+
+  it('sets screen zoom to fit window when selecting a screen after load, and updates thumbnail on palette, bpp and color changes', async () => {
+    const mockStorage: Record<string, string> = {};
+    const fakeStorage: Storage = {
+      getItem: (k: string) => mockStorage[k] ?? null,
+      setItem: (k: string, v: string) => { mockStorage[k] = v; },
+      removeItem: (k: string) => { delete mockStorage[k]; },
+      clear: () => { for (const k of Object.keys(mockStorage)) delete mockStorage[k]; },
+      length: 0,
+      key: () => null,
+    };
+    // @ts-ignore
+    globalThis.localStorage = fakeStorage;
+
+    // Put a project in localStorage with a sprite and a screen (without zoom_index)
+    const p = new Project('TestProj', [
+      Graphic.newSprite('sprite 1', 24, 21),
+      Graphic.newScreen('screen 1', 40, 25),
+    ]);
+    fakeStorage.setItem('pixel_project', p.toJson());
+    fakeStorage.setItem('pixel_editor_settings', JSON.stringify({
+      activeGraphicIndex: 0,
+      zoomIndex: 7, // 16x zoom on the sprite!
+    }));
+
+    const thumbFills: string[] = [];
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, contextId: string) {
+      if (contextId === '2d' && this.classList.contains('thumb-canvas')) {
+        const fakeCtx: any = {
+          fillStyle: '',
+          fillRect: function () {
+            thumbFills.push(fakeCtx.fillStyle);
+          },
+        };
+        return fakeCtx;
+      }
+      return origGetContext.call(this, contextId);
+    });
+
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    // Graphic 0 is selected
+    let zoomLevelBtn = target.querySelector<HTMLButtonElement>('.zoom-btn.zoom-level');
+    expect(zoomLevelBtn).toBeDefined();
+
+    // Select screen 1
+    const screenItem = target.querySelectorAll('.graphic-item')[1];
+    const selectScreenBtn = screenItem.querySelector<HTMLButtonElement>('.select-btn');
+    selectScreenBtn?.click();
+    flushSync();
+
+    // Verify screen zoom level is set to fit window (<= 4, e.g. 1x), NOT maxed out at 16x
+    zoomLevelBtn = target.querySelector<HTMLButtonElement>('.zoom-btn.zoom-level');
+    expect(zoomLevelBtn?.textContent).not.toBe('16×');
+    const zoomText = zoomLevelBtn?.textContent?.replace('×', '') ?? '1';
+    expect(Number(zoomText)).toBeLessThanOrEqual(4);
+
+    thumbFills.length = 0;
+
+    // Change palette of screen 1 to 'drean-64'
+    const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
+    if (palSelect) {
+      palSelect.value = 'drean-64';
+      palSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      flushSync();
+    }
+    expect(thumbFills.length).toBeGreaterThan(0);
+
+    // Change BPP of screen 1 to 2
+    thumbFills.length = 0;
+    const bpp2Btn = Array.from(target.querySelectorAll<HTMLButtonElement>('.bpp-btn')).find((b) => b.textContent?.trim() === '2');
+    expect(bpp2Btn).toBeDefined();
+    bpp2Btn?.click();
+    flushSync();
+    expect(bpp2Btn?.classList.contains('active')).toBe(true);
+    expect(thumbFills.length).toBeGreaterThan(0);
+
+    // Change color of screen 1
+    thumbFills.length = 0;
+    const colorBtns = target.querySelectorAll<HTMLButtonElement>('.color-btn');
+    if (colorBtns.length > 2) {
+      colorBtns[2].click();
+      flushSync();
+    }
+    expect(thumbFills.length).toBeGreaterThan(0);
+
+    spy.mockRestore();
+  });
 });
 
 

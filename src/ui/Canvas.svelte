@@ -147,6 +147,19 @@
         cancelFloatingPaste();
       }
     }
+    if (prevGraphic !== undefined && graphic !== prevGraphic) {
+      if (graphic) {
+        if (graphic.zoomIndex !== undefined && (!graphic.isScreen() || graphic.zoomIndex <= 4)) {
+          zoomIndex = graphic.zoomIndex;
+          panOffsetX = 0;
+          panOffsetY = 0;
+          recalculateOffsets();
+          redraw();
+        } else {
+          fitToWindow();
+        }
+      }
+    }
     prevCharIndex = activeCharIndex;
     prevGraphic = graphic;
   });
@@ -536,6 +549,9 @@
     // For screens, fit comfortably to container (up to 4x, bestIdx)
     const maxZoomCap = isScreen ? Math.min(bestIdx, 4) : (isCharset ? 9 : 7);
     zoomIndex = Math.min(bestIdx, maxZoomCap);
+    if (graphic) {
+      graphic.zoomIndex = zoomIndex;
+    }
     recalculateOffsets();
     redraw();
   }

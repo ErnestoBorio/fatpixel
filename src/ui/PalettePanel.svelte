@@ -85,8 +85,17 @@
   function setSlotColor(slotIdx: number, paletteIndex: number) {
     onBeforeChange?.();
     if (graphic) {
+      const oldColor = graphic.slots[slotIdx];
       graphic.slots[slotIdx] = paletteIndex;
       graphic.slots = [...graphic.slots];
+      if (graphic.isScreen() && graphic.screenColors) {
+        const total = graphic.screenColors.length;
+        for (let i = 0; i < total; i++) {
+          if (graphic.screenColors[i] === oldColor) {
+            graphic.screenColors[i] = paletteIndex;
+          }
+        }
+      }
     }
     onColorChange?.();
   }

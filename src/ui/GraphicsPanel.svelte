@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { Project } from '../model/project';
-  import type { Palette } from '../model/palette';
   import type { Graphic } from '../model/graphic';
-  import { slotColor } from '../model/render';
   import { CHARSET_PRESETS, type CharsetPresetType } from '../model/defaultCharset';
+  import GraphicThumbnail from './GraphicThumbnail.svelte';
 
   let {
     project,
@@ -138,105 +137,7 @@
     dropInsertPos = null;
   }
 
-  function drawThumbnail(
-    canvas: HTMLCanvasElement,
-    params: { graphic: Graphic; pal: Palette; rev: number }
-  ) {
-    function render(p: { graphic: Graphic; pal: Palette; rev: number }) {
-      const { graphic, pal } = p;
-      const w = graphic.width;
-      const h = graphic.height;
-      const aspect = graphic.pixelMode === 'wide' ? 2 : 1;
-      const targetW = Math.round(w * aspect);
-      const targetH = h;
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      const bg = slotColor(graphic, pal, 0);
-      ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
-      ctx.fillRect(0, 0, targetW, targetH);
-      let displayChar = 0;
-      if (graphic.isCharset()) {
-        const info = graphic.charsetInfo();
-        const totalChars = info?.charCount ?? 256;
-        for (let c = 0; c < totalChars; c++) {
-          let hasPx = false;
-          for (let cy = 0; cy < h; cy++) {
-            for (let cx = 0; cx < w; cx++) {
-              const val = graphic.getCharPixel(c, cx, cy);
-              if (val !== null && val !== 0 && graphic.transparentSlot !== val) {
-                hasPx = true;
-                break;
-              }
-            }
-            if (hasPx) break;
-          }
-          if (hasPx) {
-            displayChar = c;
-            break;
-          }
-        }
-      }
 
-      if (graphic.isScreen()) {
-        const info = graphic.screenInfo();
-        const cols = info?.columns ?? 40;
-        const rows = info?.rows ?? 25;
-        const linkedCs = project.findCharsetForScreen(graphic);
-        const cw = linkedCs?.width ?? 8;
-        const ch = linkedCs?.height ?? 8;
-        const aspect = (linkedCs?.pixelAspectRatio === '2:1' || graphic.pixelAspectRatio === '2:1') ? 2 : 1;
-        const fullW = cols * cw * aspect;
-        const fullH = rows * ch;
-        const targetW = 40;
-        const targetH = Math.max(16, Math.min(32, Math.round((targetW * fullH) / fullW)));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        const bg = slotColor(graphic, pal, 0);
-        ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
-        ctx.fillRect(0, 0, targetW, targetH);
-
-        const cellW = targetW / cols;
-        const cellH = targetH / rows;
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const charCode = graphic.getScreenChar(c, r);
-            if (charCode === 32 || charCode === 0) continue;
-            const col1 = graphic.getScreenCellColor(c, r, 1);
-            const rgb = pal.colors[col1] ?? bg;
-            ctx.fillStyle = `rgb(${rgb.r},${rgb.g},${rgb.b})`;
-            ctx.fillRect(c * cellW, r * cellH, Math.max(1, cellW), Math.max(1, cellH));
-          }
-        }
-        return;
-      }
-
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const val = graphic.isCharset()
-            ? graphic.getCharPixel(displayChar, x, y)
-            : graphic.get(x, y);
-          if (val === null || val === 0 || graphic.transparentSlot === val) continue;
-          const col = slotColor(graphic, pal, val);
-          ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-          ctx.fillRect(x * aspect, y, aspect, 1);
-        }
-      }
-    }
-    render(params);
-    return {
-      update(newParams: { graphic: Graphic; pal: Palette; rev: number }) {
-        render(newParams);
-      },
-    };
-  }
 
   function graphicSubtext(g: Graphic, _rev: number): string {
     const bpp = g.bpp;
@@ -603,10 +504,7 @@
           >
             <button class="select-btn" onclick={() => (active = idx)} title={g.name}>
               <div class="thumb-container {isActive ? 'active-thumb' : ''}">
-                <canvas
-                  class="thumb-canvas"
-                  use:drawThumbnail={{ graphic: g, pal: project.paletteOf(g), rev: projectRevision }}
-                ></canvas>
+                <GraphicThumbnail graphic={g} palette={project.paletteOf(g)} revision={projectRevision} {project} />
               </div>
               <div class="graphic-meta">
                 <span class="name">{g.name}</span>
@@ -898,11 +796,7 @@
   .thumb-container.active-thumb {
     border-color: rgba(255, 255, 255, 0.4);
   }
-  .thumb-canvas {
-    max-width: 26px;
-    max-height: 26px;
-    image-rendering: pixelated;
-  }
+
   .graphic-meta {
     display: flex;
     flex-direction: column;
