@@ -219,7 +219,7 @@ export function convertClipboardPixels(
     return result;
   }
 
-  // Target is slotted 2bpp (4 colors) or 4bpp (16 colors):
+  // Target is 2bpp..7bpp (4..128 colors, slotted or direct):
   // Map each pixel to the closest available slot color in target graphic using perceptual color distance
   const slotCount = targetGraphic.depth;
   const slotRgbs: Rgb[] = [];

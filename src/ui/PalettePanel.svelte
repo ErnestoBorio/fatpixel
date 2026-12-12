@@ -6,7 +6,7 @@
     rgbToHexStr,
     type Palette,
   } from '../model/palette';
-  import { slotColor } from '../model/render';
+  import { isDirectColorMode, slotColor } from '../model/render';
 
   let {
     graphic,
@@ -38,12 +38,7 @@
   let isDirect = $derived.by(() => {
     projectRevision;
     if (!graphic) return true;
-    return (
-      graphic.depth === 256 ||
-      graphic.bpp === 8 ||
-      palette.colors.length === 256 ||
-      (1 << graphic.bpp) === palette.colors.length
-    );
+    return isDirectColorMode(graphic, palette);
   });
 
   $effect(() => {
@@ -253,10 +248,14 @@
 
   <div class="divider"></div>
 
-  <!-- Color Slots (only for 1, 2, 3, 4 bpp; hidden in direct mode) -->
+  <!-- Color Slots (for slotted mode when 2^bpp < palette size; hidden in direct mode) -->
   {#if !isDirect}
     <div class="section-label">Color Slots</div>
-    <div class="slots-container" class:dense={graphicDepth > 4}>
+    <div
+      class="slots-container"
+      class:dense={graphicDepth > 4 && graphicDepth <= 16}
+      class:ultra-dense={graphicDepth > 16}
+    >
       {#each Array.from({ length: graphicDepth }, (_, i) => i) as slotIdx}
         {@const sRgb = getSlotColor(slotIdx, graphicSlots)}
         {@const isSelectedPri = primary === slotIdx}
@@ -514,6 +513,35 @@
   }
   .slots-container.dense {
     grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  }
+  .slots-container.ultra-dense {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 2px;
+    max-height: 164px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .slots-container.ultra-dense .slot-card {
+    padding: 2px 1px;
+    gap: 1px;
+    border-radius: 4px;
+  }
+  .slots-container.ultra-dense .slot-color-preview {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+  }
+  .slots-container.ultra-dense .slot-badge-label {
+    height: 10px;
+  }
+  .slots-container.ultra-dense .slot-badge {
+    font-size: 8px;
+    padding: 0 2px;
+    line-height: 10px;
+  }
+  .slots-container.ultra-dense .slot-idx-num {
+    font-size: 8px;
+    line-height: 10px;
   }
   .slot-card {
     display: flex;

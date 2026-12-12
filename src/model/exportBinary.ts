@@ -69,8 +69,8 @@ export function exportScreenCombinedBinary(graphic: Graphic): Uint8Array {
  * pixels are packed MSB-first into bytes according to BPP:
  * - 1 bpp: 8 pixels per byte (2048 bytes for 256 8×8 chars)
  * - 2 bpp: 4 pixels per byte (4096 bytes for 256 8×8 chars)
- * - 4 bpp: 2 pixels per byte (8192 bytes for 256 8×8 chars)
- * - 8 bpp: 1 pixel per byte
+ * - 3–4 bpp: 2 pixels per byte (8192 bytes for 256 8×8 chars)
+ * - 5–8 bpp: 1 pixel per byte
  */
 export function exportCharsetBinary(graphic: Graphic): Uint8Array {
   const info = graphic.charsetInfo();
@@ -79,6 +79,7 @@ export function exportCharsetBinary(graphic: Graphic): Uint8Array {
   const cw = graphic.width;
   const ch = graphic.height;
   const bpp = graphic.bpp;
+  const mask = (1 << bpp) - 1;
   const pixelsPerByte = Math.max(1, Math.floor(8 / bpp));
   const bytesPerRow = Math.ceil(cw / pixelsPerByte);
   const bytesPerChar = bytesPerRow * ch;
@@ -87,17 +88,23 @@ export function exportCharsetBinary(graphic: Graphic): Uint8Array {
   let byteIdx = 0;
   for (let c = 0; c < charCount; c++) {
     for (let y = 0; y < ch; y++) {
-      let currentByte = 0;
-      let bitsFilled = 0;
-      for (let x = 0; x < cw; x++) {
-        const pixelVal = (graphic.getCharPixel(c, x, y) ?? 0) & ((1 << bpp) - 1);
-        const shift = 8 - bitsFilled - bpp;
-        currentByte |= pixelVal << shift;
-        bitsFilled += bpp;
-        if (bitsFilled >= 8 || x === cw - 1) {
-          out[byteIdx++] = currentByte;
-          currentByte = 0;
-          bitsFilled = 0;
+      if (pixelsPerByte === 1) {
+        for (let x = 0; x < cw; x++) {
+          out[byteIdx++] = (graphic.getCharPixel(c, x, y) ?? 0) & mask;
+        }
+      } else {
+        let currentByte = 0;
+        let bitsFilled = 0;
+        for (let x = 0; x < cw; x++) {
+          const pixelVal = (graphic.getCharPixel(c, x, y) ?? 0) & mask;
+          const shift = 8 - bitsFilled - bpp;
+          currentByte |= pixelVal << shift;
+          bitsFilled += bpp;
+          if (bitsFilled + bpp > 8 || x === cw - 1) {
+            out[byteIdx++] = currentByte;
+            currentByte = 0;
+            bitsFilled = 0;
+          }
         }
       }
     }
@@ -112,23 +119,30 @@ export function exportSpriteBinary(graphic: Graphic): Uint8Array {
   const w = graphic.width;
   const h = graphic.height;
   const bpp = graphic.bpp;
+  const mask = (1 << bpp) - 1;
   const pixelsPerByte = Math.max(1, Math.floor(8 / bpp));
   const bytesPerRow = Math.ceil(w / pixelsPerByte);
   const out = new Uint8Array(bytesPerRow * h);
 
   let byteIdx = 0;
   for (let y = 0; y < h; y++) {
-    let currentByte = 0;
-    let bitsFilled = 0;
-    for (let x = 0; x < w; x++) {
-      const pixelVal = (graphic.get(x, y) ?? 0) & ((1 << bpp) - 1);
-      const shift = 8 - bitsFilled - bpp;
-      currentByte |= pixelVal << shift;
-      bitsFilled += bpp;
-      if (bitsFilled >= 8 || x === w - 1) {
-        out[byteIdx++] = currentByte;
-        currentByte = 0;
-        bitsFilled = 0;
+    if (pixelsPerByte === 1) {
+      for (let x = 0; x < w; x++) {
+        out[byteIdx++] = (graphic.get(x, y) ?? 0) & mask;
+      }
+    } else {
+      let currentByte = 0;
+      let bitsFilled = 0;
+      for (let x = 0; x < w; x++) {
+        const pixelVal = (graphic.get(x, y) ?? 0) & mask;
+        const shift = 8 - bitsFilled - bpp;
+        currentByte |= pixelVal << shift;
+        bitsFilled += bpp;
+        if (bitsFilled + bpp > 8 || x === w - 1) {
+          out[byteIdx++] = currentByte;
+          currentByte = 0;
+          bitsFilled = 0;
+        }
       }
     }
   }

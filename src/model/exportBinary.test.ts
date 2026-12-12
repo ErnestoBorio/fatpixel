@@ -75,4 +75,30 @@ describe('exportBinary', () => {
     expect(bin[0]).toBe(0x80);
     expect(bin[1]).toBe(0x00);
   });
+
+  it('exports 5bpp, 6bpp, and 7bpp Sprites and Charsets as 1 byte per pixel', () => {
+    for (const [bpp, depth, sampleVal] of [
+      [5, 32, 31],
+      [6, 64, 63],
+      [7, 128, 127],
+    ] as const) {
+      const sprite = Graphic.newSprite(`S${bpp}`, 4, 2, depth, 'hires');
+      sprite.set(0, 0, 1);
+      sprite.set(1, 0, sampleVal);
+      sprite.set(3, 1, 17);
+
+      const bin = exportSpriteBinary(sprite);
+      expect(bin.length).toBe(8);
+      expect(bin[0]).toBe(1);
+      expect(bin[1]).toBe(sampleVal);
+      expect(bin[7]).toBe(17);
+
+      const cs = Graphic.newCharset(`CS${bpp}`, 4, 2, 2, 2);
+      cs.setBpp(bpp);
+      cs.setCharPixel(0, 2, 1, sampleVal);
+      const csBin = exportCharsetBinary(cs);
+      expect(csBin.length).toBe(16);
+      expect(csBin[6]).toBe(sampleVal);
+    }
+  });
 });

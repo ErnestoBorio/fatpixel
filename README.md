@@ -8,10 +8,10 @@ Use the app online: [https://ernestoborio.github.io/fatpixel/](https://ernestobo
 
 ## Features
 
-- **Pixel bit depth**: 1, 2, 3, 4 and 8 bits per pixel.
+- **Pixel bit depth**: 1, 2, 3, 4, 5, 6, 7 and 8 bits per pixel.
 - **Pixel aspect ratio**: 1:1 and 2:1 (_fat pixels_).
 - **Palettes**: 2, 4, 8, 16, 32, 64, 128 and 256 colors.
-- **Built-in palettes**: C64 Pepto, Drean 64, ZX Spectrum 16, VGA 256, etc.
+- **Built-in palettes**: C64 Pepto, Drean16, ZX Spectrum 16, VGA 256, etc.
 - **Drawing Tools**: Pencil, Line, Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate, and Mirror.
 - **Project Files & Export**: Git-friendly format `.pxp` JSON based, PNG export, and CSV binary tables.
 - **Undo / Redo**: Multi-level snapshot history.

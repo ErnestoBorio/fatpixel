@@ -649,6 +649,21 @@ describe('Clipboard and Copy & Paste', () => {
     expect(g.depth).toBe(16);
     expect(g.slots.length).toBe(16);
 
+    g.setBpp(5);
+    expect(g.bpp).toBe(5);
+    expect(g.depth).toBe(32);
+    expect(g.slots.length).toBe(32);
+
+    g.setBpp(6);
+    expect(g.bpp).toBe(6);
+    expect(g.depth).toBe(64);
+    expect(g.slots.length).toBe(64);
+
+    g.setBpp(7);
+    expect(g.bpp).toBe(7);
+    expect(g.depth).toBe(128);
+    expect(g.slots.length).toBe(128);
+
     // Dimensions still untouched
     expect(g.width).toBe(24);
     expect(g.height).toBe(21);
@@ -704,6 +719,35 @@ describe('Clipboard and Copy & Paste', () => {
     expect(restored.get(3, 0)).toBe(255);
   });
 
+  it('serializes and deserializes 5bpp, 6bpp, and 7bpp graphics with 2-char hex', () => {
+    for (const [bpp, depth, maxVal] of [
+      [5, 32, 31],
+      [6, 64, 63],
+      [7, 128, 127],
+    ] as const) {
+      const g = Graphic.newSprite(`Sprite${bpp}`, 4, 2);
+      g.setBpp(bpp);
+      g.set(0, 0, 0);
+      g.set(1, 0, 16);
+      g.set(2, 0, maxVal - 1);
+      g.set(3, 0, maxVal);
+
+      const json = g.toJson();
+      expect(json.bpp).toBe(bpp);
+      expect(json.depth).toBe(depth);
+      expect(typeof json.pixels).toBe('string');
+      expect((json.pixels as string).length).toBe(16); // 8 pixels * 2 hex chars
+
+      const restored = Graphic.fromJson(json);
+      expect(restored.bpp).toBe(bpp);
+      expect(restored.depth).toBe(depth);
+      expect(restored.get(0, 0)).toBe(0);
+      expect(restored.get(1, 0)).toBe(16);
+      expect(restored.get(2, 0)).toBe(maxVal - 1);
+      expect(restored.get(3, 0)).toBe(maxVal);
+    }
+  });
+
   it('includes all built-in palettes with power of 2 colors: VGA 256, Mono 2, CGA Cool 4, CGA Warm 4, Game Boy 4, Teletext 8, ZX 16, C64 16, Drean 16', async () => {
     const { BUILTIN_PALETTES, getBuiltinPalette, isPowerOfTwo } = await import('./palette');
     expect(BUILTIN_PALETTES.length).toBeGreaterThanOrEqual(9);
@@ -751,12 +795,23 @@ describe('Clipboard and Copy & Paste', () => {
     // Light white is pure white (255, 255, 255)
     expect(zx?.colors[15]).toEqual({ r: 0xff, g: 0xff, b: 0xff });
 
-    const drean = getBuiltinPalette('drean-64');
+    const drean = getBuiltinPalette('drean16');
     expect(drean).toBeDefined();
-    expect(drean?.name).toBe('Drean 64');
+    expect(drean?.name).toBe('Drean16');
     expect(drean?.colors.length).toBe(16);
     expect(drean?.colors[13]).toEqual({ r: 255, g: 128, b: 0 });
-    expect(getColorName('drean-64', 13)).toBe('Orange');
+    expect(getColorName('drean16', 13)).toBe('Orange');
+
+    const drean32 = getBuiltinPalette('drean32');
+    expect(drean32).toBeDefined();
+    expect(drean32?.name).toBe('Drean32');
+    expect(drean32?.colors.length).toBe(32);
+    expect(drean32?.colors[0]).toEqual({ r: 0, g: 0, b: 0 });
+    expect(drean32?.colors[20]).toEqual({ r: 166, g: 255, b: 200 });
+    expect(drean32?.colors[31]).toEqual({ r: 245, g: 56, b: 140 });
+    expect(getColorName('drean32', 0)).toBe('Black');
+    expect(getColorName('drean32', 20)).toBe('Mint');
+    expect(getColorName('drean32', 31)).toBe('Hot Rose');
 
     const pico = getBuiltinPalette('pico');
     expect(pico).toBeDefined();
@@ -791,7 +846,9 @@ describe('Clipboard and Copy & Paste', () => {
     expect(getBuiltinPalette('cga-cool-4')?.id).toBe('cga-cool');
     expect(getBuiltinPalette('zx-8')?.id).toBe('zx');
     expect(getBuiltinPalette('zx-16')?.id).toBe('zx');
-    expect(getBuiltinPalette('drean-16')?.id).toBe('drean-64');
+    expect(getBuiltinPalette('drean-16')?.id).toBe('drean16');
+    expect(getBuiltinPalette('drean-64')?.id).toBe('drean16');
+    expect(getBuiltinPalette('drean-32')?.id).toBe('drean32');
     expect(getBuiltinPalette('vga-256')?.id).toBe('vga');
     expect(getBuiltinPalette('pico-8')?.id).toBe('pico');
     expect(getBuiltinPalette('nes-64')?.id).toBe('nes');

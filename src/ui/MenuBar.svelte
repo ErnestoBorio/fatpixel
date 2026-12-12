@@ -29,6 +29,10 @@
     canDeselect = false,
     isCharset = false,
     isScreen = false,
+    isSprite = false,
+    hasTracingImage = false,
+    onImportTracingImage,
+    onClearTracingImage,
     charsets = [],
     currentCharsetName,
     onSelectCharset,
@@ -60,6 +64,10 @@
     canInvert?: boolean;
     isCharset?: boolean;
     isScreen?: boolean;
+    isSprite?: boolean;
+    hasTracingImage?: boolean;
+    onImportTracingImage?: () => void;
+    onClearTracingImage?: () => void;
     charsets?: Graphic[];
     currentCharsetName?: string;
     onSelectCharset?: (charsetId: string) => void;
@@ -161,6 +169,23 @@
         <button class="dropdown-item" onclick={() => { onExportBinary?.(); closeMenu(); }}>
           <span>Export Binary (.bin)…</span>
         </button>
+        <div class="dropdown-divider"></div>
+        <button
+          class="dropdown-item"
+          disabled={!isSprite}
+          onclick={() => { onImportTracingImage?.(); closeMenu(); }}
+          title={isSprite ? 'Import a JPEG or PNG image to trace under the sprite' : 'Tracing is only available for sprites'}
+        >
+          <span>{hasTracingImage ? 'Replace Tracing Image…' : 'Import Tracing Image…'}</span>
+        </button>
+        {#if isSprite && hasTracingImage}
+          <button
+            class="dropdown-item"
+            onclick={() => { onClearTracingImage?.(); closeMenu(); }}
+          >
+            <span>Remove Tracing Image</span>
+          </button>
+        {/if}
       </div>
     {/if}
   </div>
@@ -300,6 +325,24 @@
             <span>{preset.name}</span>
           </button>
         {/each}
+        {#if isSprite}
+          <div class="dropdown-divider"></div>
+          <div class="dropdown-section-title">Tracing</div>
+          <button
+            class="dropdown-item"
+            onclick={() => { onImportTracingImage?.(); closeMenu(); }}
+          >
+            <span>{hasTracingImage ? 'Replace Tracing Image…' : 'Import Tracing Image…'}</span>
+          </button>
+          {#if hasTracingImage}
+            <button
+              class="dropdown-item"
+              onclick={() => { onClearTracingImage?.(); closeMenu(); }}
+            >
+              <span>Remove Tracing Image</span>
+            </button>
+          {/if}
+        {/if}
       </div>
     {/if}
   </div>

@@ -52,7 +52,7 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
   const height = parseInt(sizeParts[1], 10) || (kind === 'screen' ? 25 : width);
 
   const bppNum = parseInt(parts[4].replace(/bpp/i, ''), 10);
-  const bpp: Bpp = ([1, 2, 3, 4, 8].includes(bppNum) ? bppNum : 1) as Bpp;
+  const bpp: Bpp = ([1, 2, 3, 4, 5, 6, 7, 8].includes(bppNum) ? bppNum : 1) as Bpp;
 
   const pixelAspectRatio: PixelAspectRatio = parts[5].trim() === '2:1' ? '2:1' : '1:1';
 

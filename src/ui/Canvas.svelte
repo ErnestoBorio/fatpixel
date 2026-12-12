@@ -15,9 +15,14 @@
     type BrushShape,
     type Point,
   } from '../raster';
-  import { slotColor } from '../model/render';
+  import { isDirectColorMode, slotColor } from '../model/render';
   import { convertClipboardPixels, type ClipboardItem } from '../model/clipboard';
   import { getCharsetCodeInfo } from '../model/charsetCodes';
+  import type { TracingImage } from '../model/graphic';
+  import {
+    clampTracingPlacement,
+    calculateTracingScale,
+  } from '../model/tracing';
 
   let {
     project,
@@ -35,12 +40,14 @@
     selectionRect = $bindable<{ x: number; y: number; w: number; h: number } | null>(null),
     floatingPaste = $bindable<{ x: number; y: number; width: number; height: number; pixels: Uint8Array; screenChars?: Uint16Array; screenColors?: Uint8Array } | null>(null),
     showGrid = true,
+    isAdjustingTracing = $bindable(false),
     onSnapshot,
     onPixelChange,
     onColorChange,
     onStrokeEnd,
     onHoverChange,
     onClear,
+    onTracingChange,
   } = $props<{
     project?: Project;
     graphic?: Graphic | null;
@@ -57,12 +64,14 @@
     selectionRect?: { x: number; y: number; w: number; h: number } | null;
     floatingPaste?: { x: number; y: number; width: number; height: number; pixels: Uint8Array; screenChars?: Uint16Array; screenColors?: Uint8Array } | null;
     showGrid?: boolean;
+    isAdjustingTracing?: boolean;
     onSnapshot?: () => void;
     onPixelChange?: () => void;
     onColorChange?: () => void;
     onStrokeEnd?: () => void;
     onHoverChange?: (hover: { x: number; y: number } | null) => void;
     onClear?: () => void;
+    onTracingChange?: () => void;
   }>();
 
 
@@ -121,6 +130,75 @@
   let toolBeforePaste = $state<ToolType | null>(null);
   let lastDrawingTool = $state<ToolType>(tool === 'select' ? 'pencil' : tool);
   let prevTool = tool;
+
+  let spriteBufferCanvas: HTMLCanvasElement | null = null;
+
+  let isDraggingTrace = $state(false);
+  let isScalingTrace = $state(false);
+  let dragTraceCorner = $state<'tl' | 'tr' | 'br' | 'bl'>('br');
+  let traceStartMouseX = 0;
+  let traceStartMouseY = 0;
+  let traceStartImage = $state<TracingImage | null>(null);
+  let hoveredTraceHandle = $state<'tl' | 'tr' | 'br' | 'bl' | null>(null);
+  let isHoveringTraceImage = $state(false);
+  let tracingCursor = $state<string>('');
+
+  let tracingImgCache = new Map<string, HTMLImageElement>();
+  function getOrLoadTracingImg(dataUrl: string): HTMLImageElement | null {
+    let img = tracingImgCache.get(dataUrl);
+    if (!img) {
+      img = new Image();
+      img.onload = () => {
+        redrawMainCanvas();
+      };
+      img.src = dataUrl;
+      tracingImgCache.set(dataUrl, img);
+    }
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+
+  function getTracingHandleAt(cx: number, cy: number): 'tl' | 'tr' | 'br' | 'bl' | null {
+    if (!graphic?.tracingImage || !graphic.isSprite()) return null;
+    const t = graphic.tracingImage;
+    const zoom = ZOOM_LEVELS[zoomIndex];
+    const pxW = zoom * drawAspect;
+    const pxH = zoom;
+    const sx = offsetX + t.x * pxW;
+    const sy = offsetY + t.y * pxH;
+    const sw = t.width * pxW;
+    const sh = t.height * pxH;
+
+    const hitRadius = 10;
+    if (Math.hypot(cx - sx, cy - sy) <= hitRadius) return 'tl';
+    if (Math.hypot(cx - (sx + sw), cy - sy) <= hitRadius) return 'tr';
+    if (Math.hypot(cx - (sx + sw), cy - (sy + sh)) <= hitRadius) return 'br';
+    if (Math.hypot(cx - sx, cy - (sy + sh)) <= hitRadius) return 'bl';
+    return null;
+  }
+
+  function isInsideTracingImage(cx: number, cy: number): boolean {
+    if (!graphic?.tracingImage || !graphic.isSprite()) return false;
+    const t = graphic.tracingImage;
+    const zoom = ZOOM_LEVELS[zoomIndex];
+    const pxW = zoom * drawAspect;
+    const pxH = zoom;
+    const sx = offsetX + t.x * pxW;
+    const sy = offsetY + t.y * pxH;
+    const sw = t.width * pxW;
+    const sh = t.height * pxH;
+    return cx >= sx && cx <= sx + sw && cy >= sy && cy <= sy + sh;
+  }
+
+  $effect(() => {
+    if (!isAdjustingTracing) {
+      hoveredTraceHandle = null;
+      isHoveringTraceImage = false;
+      tracingCursor = '';
+      if (canvasElem) {
+        redrawMainCanvas();
+      }
+    }
+  });
 
   $effect(() => {
     if (tool !== 'select') {
@@ -285,12 +363,7 @@
       ? cellCharAspect === 2.0
       : (graphic.pixelAspectRatio === '2:1' || graphic.pixelMode === 'wide')
   );
-  let isDirect = $derived(
-    graphic.depth === 256 ||
-      graphic.bpp === 8 ||
-      palette.colors.length === 256 ||
-      (1 << graphic.bpp) === palette.colors.length
-  );
+  let isDirect = $derived(isDirectColorMode(graphic, palette));
 
   export function zoomIn() {
     if (zoomIndex < ZOOM_LEVELS.length - 1) {
@@ -695,12 +768,28 @@
     const imgW = drawWidth * pxW;
     const imgH = drawHeight * pxH;
 
+    const hasTracing = graphic.isSprite() && Boolean(graphic.tracingImage);
+    const tracing = hasTracing ? graphic.tracingImage! : null;
+
+    if (tracing) {
+      const imgElem = getOrLoadTracingImg(tracing.dataUrl);
+      if (imgElem) {
+        const tx = offsetX + tracing.x * pxW;
+        const ty = offsetY + tracing.y * pxH;
+        const tw = tracing.width * pxW;
+        const th = tracing.height * pxH;
+        ctx.save();
+        ctx.drawImage(imgElem, tx, ty, tw, th);
+        ctx.restore();
+      }
+    }
+
     // Drawing background matching slot 0 (00 BG)
     const bg = slotColor(graphic, palette, 0);
-    ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
-    ctx.fillRect(offsetX, offsetY, imgW, imgH);
 
     if (isScreen) {
+      ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+      ctx.fillRect(offsetX, offsetY, imgW, imgH);
       const cols = screenInfo?.columns ?? 40;
       const rows = screenInfo?.rows ?? 25;
       const cw = cellCharWidth;
@@ -823,40 +912,99 @@
       return;
     }
 
-    // Render pixels for Sprite or Charset
-    for (let y = 0; y < drawHeight; y++) {
-      for (let x = 0; x < drawWidth; x++) {
-        const val = getPixelVal(x, y);
-        if (val === null || graphic.transparentSlot === val) continue;
-        const col = slotColor(graphic, palette, val);
-        ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-        ctx.fillRect(offsetX + x * pxW, offsetY + y * pxH, pxW, pxH);
+    if (tracing) {
+      if (!spriteBufferCanvas) {
+        spriteBufferCanvas = document.createElement('canvas');
       }
-    }
+      if (spriteBufferCanvas.width !== imgW || spriteBufferCanvas.height !== imgH) {
+        spriteBufferCanvas.width = imgW;
+        spriteBufferCanvas.height = imgH;
+      }
+      const bCtx = spriteBufferCanvas.getContext('2d');
+      if (bCtx) {
+        bCtx.clearRect(0, 0, imgW, imgH);
+        bCtx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+        bCtx.fillRect(0, 0, imgW, imgH);
 
-    // Floating paste layer (virtual second layer)
-    if (floatingPaste) {
-      for (let ly = 0; ly < floatingPaste.height; ly++) {
-        for (let lx = 0; lx < floatingPaste.width; lx++) {
-          const gx = floatingPaste.x + lx;
-          const gy = floatingPaste.y + ly;
-          if (!inDrawBounds(gx, gy)) continue;
-          const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
+        for (let y = 0; y < drawHeight; y++) {
+          for (let x = 0; x < drawWidth; x++) {
+            const val = getPixelVal(x, y);
+            if (val === null || graphic.transparentSlot === val) continue;
+            const col = slotColor(graphic, palette, val);
+            bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+            bCtx.fillRect(x * pxW, y * pxH, pxW, pxH);
+          }
+        }
+
+        if (floatingPaste) {
+          for (let ly = 0; ly < floatingPaste.height; ly++) {
+            for (let lx = 0; lx < floatingPaste.width; lx++) {
+              const gx = floatingPaste.x + lx;
+              const gy = floatingPaste.y + ly;
+              if (!inDrawBounds(gx, gy)) continue;
+              const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
+              if (val === null || graphic.transparentSlot === val) continue;
+              const col = slotColor(graphic, palette, val);
+              bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+              bCtx.fillRect(gx * pxW, gy * pxH, pxW, pxH);
+            }
+          }
+        }
+
+        if (previewPoints.length > 0) {
+          const col = slotColor(graphic, palette, paintValue);
+          bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+          for (const pt of previewPoints) {
+            if (inDrawBounds(pt.x, pt.y)) {
+              bCtx.fillRect(pt.x * pxW, pt.y * pxH, pxW, pxH);
+            }
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = tracing.opacity;
+        ctx.drawImage(spriteBufferCanvas, offsetX, offsetY);
+        ctx.restore();
+      }
+    } else {
+      ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+      ctx.fillRect(offsetX, offsetY, imgW, imgH);
+
+      // Render pixels for Sprite or Charset
+      for (let y = 0; y < drawHeight; y++) {
+        for (let x = 0; x < drawWidth; x++) {
+          const val = getPixelVal(x, y);
           if (val === null || graphic.transparentSlot === val) continue;
           const col = slotColor(graphic, palette, val);
           ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-          ctx.fillRect(offsetX + gx * pxW, offsetY + gy * pxH, pxW, pxH);
+          ctx.fillRect(offsetX + x * pxW, offsetY + y * pxH, pxW, pxH);
         }
       }
-    }
 
-    // Geometry preview layer (Line, Rect, Ellipse)
-    if (previewPoints.length > 0) {
-      const col = slotColor(graphic, palette, paintValue);
-      ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-      for (const pt of previewPoints) {
-        if (inDrawBounds(pt.x, pt.y)) {
-          ctx.fillRect(offsetX + pt.x * pxW, offsetY + pt.y * pxH, pxW, pxH);
+      // Floating paste layer (virtual second layer)
+      if (floatingPaste) {
+        for (let ly = 0; ly < floatingPaste.height; ly++) {
+          for (let lx = 0; lx < floatingPaste.width; lx++) {
+            const gx = floatingPaste.x + lx;
+            const gy = floatingPaste.y + ly;
+            if (!inDrawBounds(gx, gy)) continue;
+            const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
+            if (val === null || graphic.transparentSlot === val) continue;
+            const col = slotColor(graphic, palette, val);
+            ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+            ctx.fillRect(offsetX + gx * pxW, offsetY + gy * pxH, pxW, pxH);
+          }
+        }
+      }
+
+      // Geometry preview layer (Line, Rect, Ellipse)
+      if (previewPoints.length > 0) {
+        const col = slotColor(graphic, palette, paintValue);
+        ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+        for (const pt of previewPoints) {
+          if (inDrawBounds(pt.x, pt.y)) {
+            ctx.fillRect(offsetX + pt.x * pxW, offsetY + pt.y * pxH, pxW, pxH);
+          }
         }
       }
     }
@@ -886,9 +1034,47 @@
     }
 
     // Border around graphic/character frame
-    ctx.strokeStyle = isCharset ? 'rgba(80, 160, 255, 0.6)' : 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isCharset
+      ? 'rgba(80, 160, 255, 0.6)'
+      : tracing
+      ? 'rgba(255, 255, 255, 0.85)'
+      : 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = tracing ? 2 : 1.5;
     ctx.strokeRect(offsetX - 0.5, offsetY - 0.5, imgW + 1, imgH + 1);
+
+    // Tracing overlay handles when adjusting
+    if (isAdjustingTracing && tracing) {
+      const tx = offsetX + tracing.x * pxW;
+      const ty = offsetY + tracing.y * pxH;
+      const tw = tracing.width * pxW;
+      const th = tracing.height * pxH;
+
+      ctx.save();
+      // Outer bounding box of tracing image
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeRect(tx - 0.5, ty - 0.5, tw + 1, th + 1);
+
+      // Corner handles
+      const corners = [
+        { id: 'tl', x: tx, y: ty },
+        { id: 'tr', x: tx + tw, y: ty },
+        { id: 'br', x: tx + tw, y: ty + th },
+        { id: 'bl', x: tx, y: ty + th },
+      ];
+
+      ctx.setLineDash([]);
+      for (const c of corners) {
+        const isHovered = hoveredTraceHandle === c.id;
+        ctx.fillStyle = isHovered ? '#38bdf8' : '#ffffff';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2;
+        ctx.fillRect(c.x - 5, c.y - 5, 10, 10);
+        ctx.strokeRect(c.x - 5, c.y - 5, 10, 10);
+      }
+      ctx.restore();
+    }
 
     // Marching Ants for selection or floating paste layer
     const activeBox = floatingPaste
@@ -924,7 +1110,8 @@
       inDrawBounds(hoverPt.x, hoverPt.y) &&
       !isPanning &&
       effectiveTool !== 'pan' &&
-      effectiveTool !== 'select'
+      effectiveTool !== 'select' &&
+      !isAdjustingTracing
     ) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = 1.5;
@@ -1358,7 +1545,41 @@
   function handleMouseDown(e: MouseEvent) {
     isRightButton = e.button === 2;
     const rect = canvasElem.getBoundingClientRect();
-    const pt = screenToPixel(e.clientX - rect.left, e.clientY - rect.top);
+    const canvasX = e.clientX - rect.left;
+    const canvasY = e.clientY - rect.top;
+
+    if (isAdjustingTracing && graphic?.tracingImage && graphic.isSprite()) {
+      const zoom = ZOOM_LEVELS[zoomIndex];
+      const pxW = zoom * drawAspect;
+      const pxH = zoom;
+      const handleHit = getTracingHandleAt(canvasX, canvasY);
+      if (handleHit) {
+        isScalingTrace = true;
+        dragTraceCorner = handleHit;
+        traceStartMouseX = (canvasX - offsetX) / pxW;
+        traceStartMouseY = (canvasY - offsetY) / pxH;
+        traceStartImage = { ...graphic.tracingImage };
+        return;
+      }
+      if (isInsideTracingImage(canvasX, canvasY)) {
+        isDraggingTrace = true;
+        traceStartMouseX = (canvasX - offsetX) / pxW;
+        traceStartMouseY = (canvasY - offsetY) / pxH;
+        traceStartImage = { ...graphic.tracingImage };
+        return;
+      }
+      if (e.button === 1 || effectiveTool === 'pan') {
+        isPanning = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        panStartOffsetX = panOffsetX;
+        panStartOffsetY = panOffsetY;
+        return;
+      }
+      return;
+    }
+
+    const pt = screenToPixel(canvasX, canvasY);
     if (!inDrawBounds(pt.x, pt.y)) {
       if (selectionRect || floatingPaste) {
         deselect();
@@ -1615,6 +1836,77 @@
       return;
     }
 
+    if (isScalingTrace && traceStartImage && graphic?.tracingImage && graphic.isSprite()) {
+      const zoom = ZOOM_LEVELS[zoomIndex];
+      const pxW = zoom * drawAspect;
+      const pxH = zoom;
+      const mouseX = (sx - offsetX) / pxW;
+      const mouseY = (sy - offsetY) / pxH;
+      const scaled = calculateTracingScale({
+        corner: dragTraceCorner,
+        mouseX,
+        mouseY,
+        current: traceStartImage,
+        graphicWidth: graphic.width,
+        graphicHeight: graphic.height,
+        preserveAspect: !e.shiftKey,
+      });
+      graphic.tracingImage = {
+        ...graphic.tracingImage,
+        x: scaled.x,
+        y: scaled.y,
+        width: scaled.width,
+        height: scaled.height,
+      };
+      onTracingChange?.();
+      redraw();
+      return;
+    }
+
+    if (isDraggingTrace && traceStartImage && graphic?.tracingImage && graphic.isSprite()) {
+      const zoom = ZOOM_LEVELS[zoomIndex];
+      const pxW = zoom * drawAspect;
+      const pxH = zoom;
+      const curMouseX = (sx - offsetX) / pxW;
+      const curMouseY = (sy - offsetY) / pxH;
+      const dx = curMouseX - traceStartMouseX;
+      const dy = curMouseY - traceStartMouseY;
+      const clamped = clampTracingPlacement(
+        traceStartImage.x + dx,
+        traceStartImage.y + dy,
+        traceStartImage.width,
+        traceStartImage.height,
+        graphic.width,
+        graphic.height
+      );
+      graphic.tracingImage = {
+        ...graphic.tracingImage,
+        x: clamped.x,
+        y: clamped.y,
+      };
+      onTracingChange?.();
+      redraw();
+      return;
+    }
+
+    if (isAdjustingTracing && graphic?.tracingImage && graphic.isSprite()) {
+      const handleHit = getTracingHandleAt(sx, sy);
+      hoveredTraceHandle = handleHit;
+      isHoveringTraceImage = !handleHit && isInsideTracingImage(sx, sy);
+
+      if (handleHit === 'tl' || handleHit === 'br') {
+        tracingCursor = 'nwse-resize';
+      } else if (handleHit === 'tr' || handleHit === 'bl') {
+        tracingCursor = 'nesw-resize';
+      } else if (isHoveringTraceImage) {
+        tracingCursor = 'move';
+      } else {
+        tracingCursor = 'default';
+      }
+      redrawMainCanvas();
+      return;
+    }
+
     const pt = screenToPixel(sx, sy);
     if (inDrawBounds(pt.x, pt.y)) {
       hoverPt = pt;
@@ -1716,6 +2008,15 @@
 
   function handleMouseUp() {
     isRightButton = false;
+    if (isScalingTrace || isDraggingTrace) {
+      isScalingTrace = false;
+      isDraggingTrace = false;
+      traceStartImage = null;
+      onSnapshot?.();
+      onTracingChange?.();
+      redraw();
+      return;
+    }
     if (isPanning) {
       isPanning = false;
     }
@@ -1860,6 +2161,11 @@
     if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
 
     if (e.key === 'Enter') {
+      if (isAdjustingTracing) {
+        e.preventDefault();
+        isAdjustingTracing = false;
+        return;
+      }
       if (floatingPaste) {
         e.preventDefault();
         commitFloatingPaste();
@@ -2027,6 +2333,7 @@
 <div
   bind:this={containerElem}
   class="canvas-container {effectiveTool === 'pan' || isPanning ? 'tool-pan' : ''} {effectiveTool === 'pan' && !isPanning && hoverPt === null ? 'pan-outside' : ''} {floatingPaste !== null ? 'tool-select-move' : ''}"
+  style={isAdjustingTracing && tracingCursor ? `cursor: ${tracingCursor}` : ''}
   role="region"
   aria-label="Pixel Drawing Canvas"
   oncontextmenu={(e) => e.preventDefault()}
@@ -2035,11 +2342,15 @@
   <canvas
     class="pixel-canvas"
     bind:this={canvasElem}
+    style={isAdjustingTracing && tracingCursor ? `cursor: ${tracingCursor}` : ''}
     onmousedown={handleMouseDown}
     onmousemove={handleMouseMove}
     onmouseleave={() => {
       if (!isPanning) {
         hoverPt = null;
+        hoveredTraceHandle = null;
+        isHoveringTraceImage = false;
+        tracingCursor = '';
         onHoverChange?.(null);
         redraw();
       }

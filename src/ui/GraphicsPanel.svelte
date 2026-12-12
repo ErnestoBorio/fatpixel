@@ -139,6 +139,21 @@
 
 
 
+  function handleInputFocus(e: FocusEvent) {
+    (e.currentTarget as HTMLInputElement).select();
+  }
+
+  function handleInputClick(e: MouseEvent) {
+    const input = e.currentTarget as HTMLInputElement;
+    if (input.type === 'text') {
+      if (input.selectionStart === input.selectionEnd) {
+        input.select();
+      }
+    } else {
+      input.select();
+    }
+  }
+
   function graphicSubtext(g: Graphic, _rev: number): string {
     const bpp = g.bpp;
     const aspect = g.pixelAspectRatio;
@@ -163,6 +178,8 @@
           type="text"
           value={activeName}
           class="text-input"
+          onfocus={handleInputFocus}
+          onclick={handleInputClick}
           oninput={(e) => {
             const val = (e.target as HTMLInputElement).value;
             if (activeGraphic) {
@@ -187,16 +204,16 @@
       <div class="field-row">
         <span class="label">BPP:</span>
         <div class="button-group bpp-buttons">
-          {#each [1, 2, 3, 4, 8] as bppVal}
+          {#each [1, 2, 3, 4, 5, 6, 7, 8] as bppVal}
             {@const palCount = activePalette?.colors.length ?? 16}
-            {@const reqColors = bppVal === 8 ? 256 : (1 << bppVal)}
-            {@const isDisabled = reqColors > palCount || bppVal >= palCount}
+            {@const reqColors = 1 << bppVal}
+            {@const isDisabled = reqColors > palCount}
             <button
               class="toggle-btn bpp-btn {activeBpp === bppVal ? 'active' : ''} {isDisabled ? 'disabled' : ''}"
               disabled={isDisabled}
               title={isDisabled
-                ? `Disabled: Requires a palette with more than ${bppVal} colors`
-                : `${bppVal} bpp (${bppVal === 8 ? '256 colors' : `${1 << bppVal} colors`})`}
+                ? `Disabled: Requires a palette with at least ${reqColors} colors`
+                : `${bppVal} bpp (${reqColors} colors)`}
               onclick={() => {
                 if (isDisabled || activeGraphic.bpp === bppVal) return;
                 onBeforeChange?.();
@@ -243,6 +260,8 @@
               max="256"
               value={activeWidth}
               class="num-input"
+              onfocus={handleInputFocus}
+              onclick={handleInputClick}
               onchange={(e) => {
                 const input = e.target as HTMLInputElement;
                 const val = parseInt(input.value, 10);
@@ -263,6 +282,8 @@
               max="256"
               value={activeHeight}
               class="num-input"
+              onfocus={handleInputFocus}
+              onclick={handleInputClick}
               onchange={(e) => {
                 const input = e.target as HTMLInputElement;
                 const val = parseInt(input.value, 10);
@@ -292,6 +313,8 @@
                 value={activeWidth}
                 class="num-input"
                 title="Character width"
+                onfocus={handleInputFocus}
+                onclick={handleInputClick}
                 onchange={(e) => {
                   const input = e.target as HTMLInputElement;
                   const val = parseInt(input.value, 10);
@@ -313,6 +336,8 @@
                 value={activeHeight}
                 class="num-input"
                 title="Character height"
+                onfocus={handleInputFocus}
+                onclick={handleInputClick}
                 onchange={(e) => {
                   const input = e.target as HTMLInputElement;
                   const val = parseInt(input.value, 10);
@@ -372,6 +397,8 @@
                 value={info.columns}
                 class="num-input"
                 title="Screen columns (characters across)"
+                onfocus={handleInputFocus}
+                onclick={handleInputClick}
                 onchange={(e) => {
                   const input = e.target as HTMLInputElement;
                   const val = parseInt(input.value, 10);
@@ -393,6 +420,8 @@
                 value={info.rows}
                 class="num-input"
                 title="Screen rows (characters down)"
+                onfocus={handleInputFocus}
+                onclick={handleInputClick}
                 onchange={(e) => {
                   const input = e.target as HTMLInputElement;
                   const val = parseInt(input.value, 10);
@@ -902,6 +931,7 @@
   }
   .toggle-btn {
     flex: 1;
+    min-width: 0;
     padding: 3px 2px;
     background: transparent;
     border: none;
@@ -911,6 +941,12 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.12s ease;
+  }
+  .bpp-buttons {
+    gap: 1px;
+  }
+  .bpp-btn {
+    padding: 3px 0;
   }
   .toggle-btn.active {
     background: rgba(255, 255, 255, 0.14);

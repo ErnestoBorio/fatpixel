@@ -10,6 +10,13 @@
     canInvert = true,
     isScreen = false,
     isCharset = false,
+    hasTracingImage = false,
+    isAdjustingTracing = false,
+    tracingOpacity = 0.5,
+    onToggleAdjustTracing,
+    onClearTracingImage,
+    onImportTracingImage,
+    onTracingOpacityChange,
     onClear,
     onInvert,
     onShift,
@@ -24,6 +31,13 @@
     canInvert?: boolean;
     isScreen?: boolean;
     isCharset?: boolean;
+    hasTracingImage?: boolean;
+    isAdjustingTracing?: boolean;
+    tracingOpacity?: number;
+    onToggleAdjustTracing?: () => void;
+    onClearTracingImage?: () => void;
+    onImportTracingImage?: () => void;
+    onTracingOpacityChange?: (val: number) => void;
     onClear?: () => void;
     onInvert?: () => void;
     onShift?: (dx: number, dy: number) => void;
@@ -165,6 +179,51 @@
       ◐ Invert Graphic
     </button>
   </div>
+
+  {#if !isScreen && !isCharset}
+    <div class="divider"></div>
+    <div class="section-label">Tracing</div>
+    {#if hasTracingImage}
+      <div class="action-buttons">
+        <button
+          class="action-btn toggle-btn {isAdjustingTracing ? 'active' : ''}"
+          onclick={() => onToggleAdjustTracing?.()}
+          title={isAdjustingTracing ? 'Finish adjusting tracing image and return to drawing' : 'Adjust tracing image position and scale with mouse'}
+        >
+          {isAdjustingTracing ? '✓ Done Placing' : '✥ Place / Scale Image'}
+        </button>
+        <button
+          class="action-btn"
+          onclick={() => onClearTracingImage?.()}
+          title="Remove the tracing image"
+        >
+          ✕ Remove Image
+        </button>
+      </div>
+      <div class="size-row" style="margin-top: 6px;">
+        <span class="section-label">Opacity: {Math.round(tracingOpacity * 100)}%</span>
+      </div>
+      <input
+        type="range"
+        min="0.05"
+        max="1"
+        step="0.05"
+        value={tracingOpacity}
+        oninput={(e) => onTracingOpacityChange?.(parseFloat((e.target as HTMLInputElement).value))}
+        class="slider"
+      />
+    {:else}
+      <div class="action-buttons">
+        <button
+          class="action-btn"
+          onclick={() => onImportTracingImage?.()}
+          title="Import a JPEG or PNG image to trace"
+        >
+          🖼 Import Tracing Image…
+        </button>
+      </div>
+    {/if}
+  {/if}
 
   {#if activeToolDef?.usesBrush}
     <div class="divider"></div>

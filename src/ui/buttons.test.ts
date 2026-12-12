@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushSync } from 'svelte';
 import App from '../App.svelte';
 import Canvas from './Canvas.svelte';
+import GraphicsPanel from './GraphicsPanel.svelte';
 import { Graphic } from '../model/graphic';
 import { Project } from '../model/project';
 import { defaultPalette } from '../model/palette';
@@ -1426,7 +1427,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(helpWindow?.textContent).toContain('8 bpp');
     expect(helpWindow?.textContent).toContain('2:1 Fat Pixels');
     expect(helpWindow?.textContent).toContain('Commodore 64');
-    expect(helpWindow?.textContent).toContain('Drean 16');
+    expect(helpWindow?.textContent).toContain('Drean16');
 
     // 6. Switch to About tab and verify copyright notice citing Drean64
     const aboutTab = tabs.find((t) => t.textContent?.includes('About'));
@@ -2776,7 +2777,7 @@ describe('App Graphic actions and mode switching', () => {
     // Record palette settings before deleting last graphic
     const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
     const palValueBefore = palSelect?.value;
-    expect(palValueBefore).toBe('drean-64');
+    expect(palValueBefore).toBe('drean16');
     expect(target.querySelector('.palette-panel .palette-grid')).not.toBeNull();
     const activeSwatchesBefore = target.querySelectorAll('.palette-panel .swatch').length;
     expect(activeSwatchesBefore).toBe(2);
@@ -2828,7 +2829,7 @@ describe('App Graphic actions and mode switching', () => {
     expect(target.querySelector('.canvas-area canvas')).not.toBeNull();
   });
 
-  it('creates FatPixel default sprite with Drean 64 palette, 2bpp, and blue background', async () => {
+  it('creates FatPixel default sprite with Drean16 palette, 2bpp, and blue background', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
 
@@ -2852,9 +2853,9 @@ describe('App Graphic actions and mode switching', () => {
     expect(statusDim?.textContent).toContain('18 × 17');
     expect(statusDim?.textContent).toContain('2 bpp · 2:1');
 
-    // Verify palette select is Drean 64
+    // Verify palette select is Drean16
     const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
-    expect(palSelect?.value).toBe('drean-64');
+    expect(palSelect?.value).toBe('drean16');
 
     // Verify 4 color slots are displayed in PalettePanel
     const slotCards = target.querySelectorAll<HTMLButtonElement>('.palette-panel .slot-card');
@@ -2940,10 +2941,10 @@ describe('App Graphic actions and mode switching', () => {
 
     thumbFills.length = 0;
 
-    // Change palette of screen 1 to 'drean-64'
+    // Change palette of screen 1 to 'drean16'
     const palSelect = target.querySelector<HTMLSelectElement>('.palette-select');
     if (palSelect) {
-      palSelect.value = 'drean-64';
+      palSelect.value = 'drean16';
       palSelect.dispatchEvent(new Event('change', { bubbles: true }));
       flushSync();
     }
@@ -2968,6 +2969,141 @@ describe('App Graphic actions and mode switching', () => {
     expect(thumbFills.length).toBeGreaterThan(0);
 
     spy.mockRestore();
+  });
+
+  it('selects text when clicking name or size fields in graphic properties', () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    const sprite = Graphic.newSprite('Hero', 24, 21);
+    const charset = Graphic.newCharset('Font', 8, 8);
+    const screen = Graphic.newScreen('Level1', 40, 25, 'Font');
+    const project = new Project('Test', [sprite, charset, screen]);
+
+    // 1. Sprite: Name, W, H
+    mount(GraphicsPanel, { target, props: { project, active: 0 } });
+    flushSync();
+
+    const nameInput = target.querySelector<HTMLInputElement>('.properties-section .text-input')!;
+    const spriteNumInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .num-input');
+    expect(nameInput).toBeDefined();
+    expect(spriteNumInputs.length).toBe(2);
+
+    const nameSpy = vi.spyOn(nameInput, 'select');
+    const wSpy = vi.spyOn(spriteNumInputs[0], 'select');
+    const hSpy = vi.spyOn(spriteNumInputs[1], 'select');
+
+    nameInput.click();
+    spriteNumInputs[0].click();
+    spriteNumInputs[1].click();
+
+    expect(nameSpy).toHaveBeenCalledTimes(1);
+    expect(wSpy).toHaveBeenCalledTimes(1);
+    expect(hSpy).toHaveBeenCalledTimes(1);
+
+    // 2. Charset: Char W, H
+    target.innerHTML = '';
+    mount(GraphicsPanel, { target, props: { project, active: 1 } });
+    flushSync();
+
+    const charsetNumInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .num-input');
+    expect(charsetNumInputs.length).toBe(2);
+    const cwSpy = vi.spyOn(charsetNumInputs[0], 'select');
+    const chSpy = vi.spyOn(charsetNumInputs[1], 'select');
+
+    charsetNumInputs[0].click();
+    charsetNumInputs[1].click();
+
+    expect(cwSpy).toHaveBeenCalledTimes(1);
+    expect(chSpy).toHaveBeenCalledTimes(1);
+
+    // 3. Screen: Cols, Rows
+    target.innerHTML = '';
+    mount(GraphicsPanel, { target, props: { project, active: 2 } });
+    flushSync();
+
+    const screenNumInputs = target.querySelectorAll<HTMLInputElement>('.properties-section .num-input');
+    expect(screenNumInputs.length).toBe(2);
+    const colsSpy = vi.spyOn(screenNumInputs[0], 'select');
+    const rowsSpy = vi.spyOn(screenNumInputs[1], 'select');
+
+    screenNumInputs[0].click();
+    screenNumInputs[1].click();
+
+    expect(colsSpy).toHaveBeenCalledTimes(1);
+    expect(rowsSpy).toHaveBeenCalledTimes(1);
+
+    target.remove();
+  });
+
+  it('supports 5, 6, and 7 BPP buttons with proper enable/disable, direct mode, and slotted mode', () => {
+    localStorage.clear();
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    mount(App, { target });
+    flushSync();
+
+    const getBppBtn = (n: number) =>
+      Array.from(target.querySelectorAll<HTMLButtonElement>('.bpp-btn')).find(
+        (b) => b.textContent?.trim() === String(n)
+      );
+
+    // All 8 BPP buttons (1..8) are rendered
+    for (let b = 1; b <= 8; b++) {
+      expect(getBppBtn(b)).toBeDefined();
+    }
+
+    const palSelect = target.querySelector<HTMLSelectElement>('.palette-select')!;
+
+    // On VGA (256 colors), all 1..8 BPP buttons are enabled
+    for (let b = 1; b <= 8; b++) {
+      expect(getBppBtn(b)?.disabled).toBe(false);
+    }
+
+    // Select 7 bpp on VGA -> 128 slots in ultra-dense slotted mode
+    getBppBtn(7)?.click();
+    flushSync();
+    expect(getBppBtn(7)?.classList.contains('active')).toBe(true);
+    expect(target.querySelector('.slots-container.ultra-dense')).not.toBeNull();
+    expect(target.querySelectorAll('.slot-card').length).toBe(128);
+
+    // Select 6 bpp on VGA -> 64 slots
+    getBppBtn(6)?.click();
+    flushSync();
+    expect(getBppBtn(6)?.classList.contains('active')).toBe(true);
+    expect(target.querySelectorAll('.slot-card').length).toBe(64);
+
+    // Select 5 bpp on VGA -> 32 slots
+    getBppBtn(5)?.click();
+    flushSync();
+    expect(getBppBtn(5)?.classList.contains('active')).toBe(true);
+    expect(target.querySelectorAll('.slot-card').length).toBe(32);
+
+    // Switch to NES (64 colors): 1..6 enabled, 7..8 disabled
+    palSelect.value = 'nes';
+    palSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    for (let b = 1; b <= 6; b++) expect(getBppBtn(b)?.disabled).toBe(false);
+    expect(getBppBtn(7)?.disabled).toBe(true);
+    expect(getBppBtn(8)?.disabled).toBe(true);
+
+    // Click 6 bpp on NES (64 colors) -> direct mode (no slots container)
+    getBppBtn(6)?.click();
+    flushSync();
+    expect(getBppBtn(6)?.classList.contains('active')).toBe(true);
+    expect(target.querySelector('.slots-container')).toBeNull();
+
+    // Switch from NES (6 bpp) to Drean32 (32 colors) -> clamps to 5 bpp, 1..5 enabled, 6..8 disabled, direct mode
+    palSelect.value = 'drean32';
+    palSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    expect(getBppBtn(5)?.classList.contains('active')).toBe(true);
+    for (let b = 1; b <= 5; b++) expect(getBppBtn(b)?.disabled).toBe(false);
+    for (let b = 6; b <= 8; b++) expect(getBppBtn(b)?.disabled).toBe(true);
+    expect(target.querySelector('.slots-container')).toBeNull();
+
+    target.remove();
   });
 });
 

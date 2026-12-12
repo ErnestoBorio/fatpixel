@@ -122,6 +122,76 @@ export const DREAN_COLOR_NAMES = [
   'Dark Gray',
 ];
 
+export const DREAN_32_COLORS: Rgb[] = [
+  { r: 0, g: 0, b: 0 },       // 0: Black
+  { r: 68, g: 68, b: 68 },    // 1: Dark Grey
+  { r: 128, g: 128, b: 128 }, // 2: Mid Grey
+  { r: 192, g: 192, b: 192 }, // 3: Light Grey
+  { r: 255, g: 255, b: 255 }, // 4: White
+  { r: 84, g: 42, b: 14 },    // 5: Dark Brown
+  { r: 166, g: 107, b: 56 },  // 6: Light Brown
+  { r: 232, g: 181, b: 152 }, // 7: Light Skin
+  { r: 84, g: 13, b: 38 },    // 8: Dark Burgundy
+  { r: 168, g: 42, b: 80 },   // 9: Light Burgundy
+  { r: 196, g: 24, b: 24 },   // 10: Dark Red
+  { r: 255, g: 96, b: 92 },   // 11: Light Red
+  { r: 217, g: 88, b: 0 },    // 12: Dark Orange
+  { r: 255, g: 154, b: 36 },  // 13: Light Orange
+  { r: 204, g: 168, b: 0 },   // 14: Dark Yellow
+  { r: 255, g: 242, b: 88 },  // 15: Light Yellow
+  { r: 90, g: 148, b: 16 },   // 16: Dark Lime
+  { r: 175, g: 240, b: 62 },  // 17: Light Lime
+  { r: 16, g: 112, b: 48 },   // 18: Dark Green
+  { r: 60, g: 224, b: 116 },  // 19: Light Green
+  { r: 166, g: 255, b: 200 }, // 20: Mint
+  { r: 10, g: 94, b: 94 },    // 21: Dark Teal
+  { r: 50, g: 189, b: 174 },  // 22: Light Teal
+  { r: 0, g: 139, b: 158 },   // 23: Dark Cyan
+  { r: 94, g: 235, b: 255 },  // 24: Light Cyan
+  { r: 26, g: 42, b: 166 },   // 25: Dark Blue
+  { r: 117, g: 150, b: 255 }, // 26: Light Blue
+  { r: 93, g: 30, b: 176 },   // 27: Dark Violet
+  { r: 188, g: 122, b: 255 }, // 28: Light Violet
+  { r: 173, g: 22, b: 140 },  // 29: Dark Magenta
+  { r: 255, g: 107, b: 226 }, // 30: Light Magenta
+  { r: 245, g: 56, b: 140 },  // 31: Hot Rose
+];
+
+export const DREAN_32_COLOR_NAMES = [
+  'Black',
+  'Dark Grey',
+  'Mid Grey',
+  'Light Grey',
+  'White',
+  'Dark Brown',
+  'Light Brown',
+  'Light Skin',
+  'Dark Burgundy',
+  'Light Burgundy',
+  'Dark Red',
+  'Light Red',
+  'Dark Orange',
+  'Light Orange',
+  'Dark Yellow',
+  'Light Yellow',
+  'Dark Lime',
+  'Light Lime',
+  'Dark Green',
+  'Light Green',
+  'Mint',
+  'Dark Teal',
+  'Light Teal',
+  'Dark Cyan',
+  'Light Cyan',
+  'Dark Blue',
+  'Light Blue',
+  'Dark Violet',
+  'Light Violet',
+  'Dark Magenta',
+  'Light Magenta',
+  'Hot Rose',
+];
+
 export const MONO_2_COLORS: Rgb[] = [
   rgbHex(0x000000), // 0: Black
   rgbHex(0xffffff), // 1: White
@@ -522,9 +592,14 @@ export const BUILTIN_PALETTES: Palette[] = [
     colors: C64_PEPTO_COLORS,
   },
   {
-    id: 'drean-64',
-    name: 'Drean 64',
+    id: 'drean16',
+    name: 'Drean16',
     colors: DREAN_16_COLORS,
+  },
+  {
+    id: 'drean32',
+    name: 'Drean32',
+    colors: DREAN_32_COLORS,
   },
   {
     id: 'zx',
@@ -599,7 +674,12 @@ export const BUILTIN_PALETTES: Palette[] = [
 ];
 
 export function getBuiltinPalette(id: string): Palette | undefined {
-  if (id === 'drean-16') return BUILTIN_PALETTES.find((p) => p.id === 'drean-64');
+  if (id === 'drean-64' || id === 'drean-16' || id === 'drean 64' || id === 'drean 16') {
+    return BUILTIN_PALETTES.find((p) => p.id === 'drean16');
+  }
+  if (id === 'drean-32' || id === 'drean 32') {
+    return BUILTIN_PALETTES.find((p) => p.id === 'drean32');
+  }
   if (id === 'zx-16' || id === 'zx-8' || id === 'zx-spectrum') return BUILTIN_PALETTES.find((p) => p.id === 'zx');
   if (id === 'pico-8') return BUILTIN_PALETTES.find((p) => p.id === 'pico');
   if (id === 'ega-16') return BUILTIN_PALETTES.find((p) => p.id === 'ega');
@@ -623,8 +703,11 @@ export function defaultPalette(): Palette {
 }
 
 export function getColorName(paletteId: string, colorIndex: number): string {
-  if (paletteId === 'drean-64' || paletteId === 'drean-16') {
+  if (paletteId === 'drean16' || paletteId === 'drean-64' || paletteId === 'drean-16') {
     return DREAN_COLOR_NAMES[colorIndex] ?? `Color #${colorIndex}`;
+  }
+  if (paletteId === 'drean32' || paletteId === 'drean-32') {
+    return DREAN_32_COLOR_NAMES[colorIndex] ?? `Color #${colorIndex}`;
   }
   if (paletteId === DEFAULT_PALETTE_ID || paletteId === 'c64') {
     return C64_COLOR_NAMES[colorIndex] ?? `Color #${colorIndex}`;

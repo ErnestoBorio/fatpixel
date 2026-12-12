@@ -1,9 +1,12 @@
 <script lang="ts">
   import type { Graphic } from '../model/graphic';
+  import type { Palette } from '../model/palette';
+  import { isDirectColorMode } from '../model/render';
   import { APP_VERSION } from '../version';
 
   let {
     graphic,
+    palette,
     projectRevision = 0,
     hoverPt = null,
     zoom = 16,
@@ -12,6 +15,7 @@
     activeCharIndex = 0,
   } = $props<{
     graphic?: Graphic | null;
+    palette?: Palette;
     projectRevision?: number;
     hoverPt?: { x: number; y: number } | null;
     zoom?: number;
@@ -47,7 +51,7 @@
       const colors = graphic.getScreenCellColors(x, y);
       return `Col: ${x}, Row: ${y} · Char #${charCode} ($${hex}) · Colors: [${Array.from(colors).join(', ')}]`;
     }
-    const isDirect = graphic.bpp === 8;
+    const isDirect = palette ? isDirectColorMode(graphic, palette) : graphic.bpp === 8;
     if (graphic.isCharset()) {
       const v = graphic.getCharPixel(activeCharIndex, x, y) ?? 0;
       return isDirect

@@ -281,7 +281,7 @@
                   </div>
                   <p class="card-text">
                     Switch between <strong>Palette</strong> and <strong>Graphics</strong> tabs (or view both split).
-                    Pick from authentic retro palettes (C64, Drean 16, CGA, Game Boy, EGA, Amiga, etc.), configure background/transparent slots,
+                    Pick from authentic retro palettes (C64, Drean16, CGA, Game Boy, EGA, Amiga, etc.), configure background/transparent slots,
                     and manage graphic dimensions, bit depth, and aspect ratios.
                     Toggle anytime using <kbd>{shortcuts.toggleProperties}</kbd>.
                   </p>
@@ -479,6 +479,16 @@
                 </div>
 
                 <div class="mode-card">
+                  <div class="mode-badge bpp-mid">3–7 bpp · 8 to 128 Colors</div>
+                  <h4 class="mode-name">Extended Bit Depths</h4>
+                  <p class="mode-desc">
+                    Supports 3 bpp (8 colors), 4 bpp (16 colors), 5 bpp (32 colors, e.g. Drean32 / Amiga),
+                    6 bpp (64 colors, e.g. NES / SMS), and 7 bpp (128 colors). Uses direct color indexing when the bit depth
+                    matches the palette size, or customizable color slots when selecting a subset of a larger palette.
+                  </p>
+                </div>
+
+                <div class="mode-card">
                   <div class="mode-badge bpp-8">8 bpp · 256 Colors</div>
                   <h4 class="mode-name">Direct Color Index (FatPixel Default)</h4>
                   <p class="mode-desc">
@@ -516,7 +526,8 @@
               </p>
               <ul class="palette-list">
                 <li><strong>Commodore 64 (Pepto):</strong> Authentic 16-color palette based on Philip 'Pepto' Timmermann's research.</li>
-                <li><strong>Drean 16:</strong> Palette used by Argentine Drean Commodore 64 computers.</li>
+                <li><strong>Drean16:</strong> Palette used by Argentine Drean Commodore 64 computers.</li>
+                <li><strong>Drean32:</strong> Custom 32-color palette with curated ramps and highlights.</li>
                 <li><strong>CGA (Warm & Cool):</strong> Classic 4-color IBM PC modes.</li>
                 <li><strong>Game Boy:</strong> 4-level greenish LCD contrast palette.</li>
                 <li><strong>ZX Spectrum:</strong> Sinclair Spectrum 8-color / 16-shade bright palette.</li>
@@ -976,6 +987,12 @@
     background: rgba(191, 90, 242, 0.18);
     color: #da8fff;
     border: 1px solid rgba(191, 90, 242, 0.35);
+  }
+
+  .mode-badge.bpp-mid {
+    background: rgba(48, 209, 88, 0.16);
+    color: #5ce67d;
+    border: 1px solid rgba(48, 209, 88, 0.35);
   }
 
   .mode-badge.bpp-8 {

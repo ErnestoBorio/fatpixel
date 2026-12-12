@@ -7,7 +7,7 @@ import { BUILTIN_PALETTES, getBuiltinPalette } from './palette';
  * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>
  *
  * Examples:
- * # Fatpixel; charset; PETSCII; 8x8; 1bpp; 1:1; Drean 64
+ * # Fatpixel; charset; PETSCII; 8x8; 1bpp; 1:1; Drean16
  * # Fatpixel; sprite; Dragon; 24x21; 2bpp; 2:1; Commodore 64
  */
 export function formatFatpixelCsvHeader(graphic: Graphic): string {

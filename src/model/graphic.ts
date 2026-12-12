@@ -1,8 +1,8 @@
 import { DEFAULT_PALETTE_ID, type PaletteRef } from './palette';
 
-export type ColorDepth = 2 | 4 | 8 | 16 | 256;
+export type ColorDepth = 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256;
 
-export type Bpp = 1 | 2 | 3 | 4 | 8;
+export type Bpp = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type PixelAspectRatio = '1:1' | '2:1';
 
@@ -18,6 +18,12 @@ export function depthFromBpp(bpp: Bpp): ColorDepth {
       return 8;
     case 4:
       return 16;
+    case 5:
+      return 32;
+    case 6:
+      return 64;
+    case 7:
+      return 128;
     case 8:
       return 256;
     default:
@@ -35,6 +41,12 @@ export function bppFromDepth(depth: number): Bpp {
       return 3;
     case 16:
       return 4;
+    case 32:
+      return 5;
+    case 64:
+      return 6;
+    case 128:
+      return 7;
     case 256:
       return 8;
     default:
@@ -62,6 +74,17 @@ export type GraphicKind =
       charsetId?: string;
     };
 
+export interface TracingImage {
+  dataUrl: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity: number;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
 export interface GraphicJson {
   name: string;
   kind: 'sprite' | 'charset' | 'screen';
@@ -85,6 +108,7 @@ export interface GraphicJson {
   screen_chars?: number[];
   screen_colors?: number[];
   zoom_index?: number;
+  tracing_image?: TracingImage;
 }
 
 export class Graphic {
@@ -101,6 +125,7 @@ export class Graphic {
   screenChars?: Uint16Array;
   screenColors?: Uint8Array;
   zoomIndex?: number;
+  tracingImage?: TracingImage | null;
 
   constructor(
     name: string,
@@ -646,7 +671,7 @@ export class Graphic {
     this.depth = newDepth;
 
     if (newDepth === 256) {
-      // Slotted (1..4 bpp) -> 8bpp direct:
+      // Slotted (1..7 bpp) -> 8bpp direct:
       // Map each pixel from its slot index to the palette index it currently points to
       for (let i = 0; i < this.pixels.length; i++) {
         const slot = this.pixels[i];
@@ -654,7 +679,7 @@ export class Graphic {
       }
       this.slots = [];
     } else if (oldDepth === 256) {
-      // 8bpp direct -> slotted (1..4 bpp):
+      // 8bpp direct -> slotted (1..7 bpp):
       // Collect unique palette colors used
       const uniqueColors: number[] = [];
       const seen = new Set<number>();
@@ -682,7 +707,7 @@ export class Graphic {
         }
       }
     } else {
-      // Slotted to Slotted (1..4 bpp):
+      // Slotted to Slotted (1..7 bpp):
       while (this.slots.length < newDepth) {
         this.slots.push(this.slots.length);
       }
@@ -1054,11 +1079,14 @@ export class Graphic {
       );
     }
     copy.zoomIndex = this.zoomIndex;
+    if (this.tracingImage) {
+      copy.tracingImage = { ...this.tracingImage };
+    }
     return copy;
   }
 
   toJson(): GraphicJson {
-    const is256 = this.depth === 256;
+    const useTwoHexChars = this.depth > 16;
     const base: GraphicJson = {
       name: this.name,
       kind: this.kind.kind,
@@ -1094,7 +1122,7 @@ export class Graphic {
         for (let ly = 0; ly < this.height; ly++) {
           for (let lx = 0; lx < this.width; lx++) {
             const v = this.getCharPixel(c, lx, ly) ?? 0;
-            str += is256 ? v.toString(16).padStart(2, '0') : v.toString(16);
+            str += useTwoHexChars ? v.toString(16).padStart(2, '0') : v.toString(16);
           }
         }
         charStrings.push(str);
@@ -1102,7 +1130,7 @@ export class Graphic {
       base.pixels = charStrings;
     } else {
       // Sprites: entire sprite in a single string
-      if (is256) {
+      if (useTwoHexChars) {
         base.pixels = Array.from(this.pixels)
           .map((p) => p.toString(16).padStart(2, '0'))
           .join('');
@@ -1115,6 +1143,10 @@ export class Graphic {
 
     if (this.zoomIndex !== undefined) {
       base.zoom_index = this.zoomIndex;
+    }
+
+    if (this.tracingImage) {
+      base.tracing_image = { ...this.tracingImage };
     }
 
     return base;
@@ -1162,7 +1194,7 @@ export class Graphic {
 
     const parsedDepth = (Number(json.depth) || (json.bpp ? depthFromBpp(json.bpp as Bpp) : 2)) as ColorDepth;
     const pixelMode = json.pixel_mode ?? (json.pixel_aspect === '2:1' ? 'wide' : 'hires');
-    const is256 = parsedDepth === 256;
+    const useTwoHexChars = parsedDepth > 16;
 
     const screenChars = json.screen_chars ? new Uint16Array(json.screen_chars) : undefined;
     const screenColors = json.screen_colors ? new Uint8Array(json.screen_colors) : undefined;
@@ -1187,7 +1219,7 @@ export class Graphic {
     }
 
     if (typeof json.pixels === 'string') {
-      if (is256 && json.pixels.length === graphic.pixels.length * 2) {
+      if (useTwoHexChars && json.pixels.length === graphic.pixels.length * 2) {
         for (let i = 0; i < graphic.pixels.length; i++) {
           graphic.pixels[i] = parseInt(json.pixels.slice(i * 2, i * 2 + 2), 16) || 0;
         }
@@ -1201,7 +1233,7 @@ export class Graphic {
         const charStrs = json.pixels as string[];
         if (graphic.isCharset()) {
           const info = graphic.charsetInfo()!;
-          const step = is256 ? 2 : 1;
+          const step = useTwoHexChars ? 2 : 1;
           for (let c = 0; c < charStrs.length && c < info.charCount; c++) {
             const str = charStrs[c];
             for (let ly = 0; ly < graphic.height; ly++) {
@@ -1209,7 +1241,7 @@ export class Graphic {
                 const charPixelIdx = ly * graphic.width + lx;
                 const strIdx = charPixelIdx * step;
                 if (strIdx < str.length) {
-                  const val = is256
+                  const val = useTwoHexChars
                     ? parseInt(str.slice(strIdx, strIdx + 2), 16) || 0
                     : parseInt(str[strIdx], 16) || 0;
                   graphic.setCharPixel(c, lx, ly, val);
@@ -1220,7 +1252,7 @@ export class Graphic {
         } else {
           // If a sprite was stored as an array of strings
           const flatStr = charStrs.join('');
-          if (is256 && flatStr.length === graphic.pixels.length * 2) {
+          if (useTwoHexChars && flatStr.length === graphic.pixels.length * 2) {
             for (let i = 0; i < graphic.pixels.length; i++) {
               graphic.pixels[i] = parseInt(flatStr.slice(i * 2, i * 2 + 2), 16) || 0;
             }
@@ -1241,6 +1273,10 @@ export class Graphic {
 
     if (json.zoom_index !== undefined) {
       graphic.zoomIndex = json.zoom_index;
+    }
+
+    if (json.tracing_image) {
+      graphic.tracingImage = { ...json.tracing_image };
     }
 
     return graphic;

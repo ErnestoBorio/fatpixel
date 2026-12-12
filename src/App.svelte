@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, untrack, tick } from 'svelte';
   import { Project } from './model/project';
-  import { Graphic } from './model/graphic';
+  import { Graphic, type Bpp } from './model/graphic';
+  import { isDirectColorMode, slotColor } from './model/render';
   import { History, type ProjectSnapshot, cloneProjectSnapshot } from './model/history';
   import type { ToolType } from './tools';
   import { ZOOM_LEVELS, type BrushShape, type Point } from './raster';
@@ -31,6 +32,7 @@
   import { createDefaultCharset, type CharsetPresetType } from './model/defaultCharset';
   import { isMac, getShortcuts } from './platform';
   import ImportModal from './ui/ImportModal.svelte';
+  import { readTracingImageFile, createInitialTracingImage } from './model/tracing';
 
   let shortcuts = $derived(getShortcuts());
 
@@ -165,6 +167,8 @@
   let fileInputRef: HTMLInputElement;
   let pngInputRef: HTMLInputElement;
   let csvInputRef: HTMLInputElement;
+  let traceInputRef: HTMLInputElement;
+  let isAdjustingTracing = $state(false);
 
   let activeGraphic = $derived.by(() => {
     stateVersion;
@@ -197,6 +201,23 @@
       }
     } else if (tool === 'char' || tool === 'charColor' || tool === 'cellColor') {
       tool = 'pencil';
+    }
+  });
+
+  let prevToolForTracing: ToolType | null = null;
+  $effect(() => {
+    const currentTool = tool;
+    if (prevToolForTracing !== null && currentTool !== prevToolForTracing) {
+      if (isAdjustingTracing) {
+        isAdjustingTracing = false;
+      }
+    }
+    prevToolForTracing = currentTool;
+  });
+
+  $effect(() => {
+    if (activeGraphic && !activeGraphic.isSprite() && isAdjustingTracing) {
+      isAdjustingTracing = false;
     }
   });
 
@@ -257,8 +278,11 @@
         } else if (palCount < bppMax) {
           // Rule: A palette will never have the same or more slots than the color count of the palette.
           // If the palette has fewer colors than current bpp allows, clamp bpp to match the palette count
-          let newBpp: 1 | 2 | 3 | 4 | 8 = 1;
-          if (palCount >= 16) newBpp = 4;
+          let newBpp: Bpp = 1;
+          if (palCount >= 128) newBpp = 7;
+          else if (palCount >= 64) newBpp = 6;
+          else if (palCount >= 32) newBpp = 5;
+          else if (palCount >= 16) newBpp = 4;
           else if (palCount >= 8) newBpp = 3;
           else if (palCount >= 4) newBpp = 2;
           else newBpp = 1;
@@ -319,7 +343,7 @@
     stateVersion;
     const g = activeGraphic ?? lastActiveGraphic;
     if (!g) return true;
-    return g.bpp === 8 || activePalette.colors.length === 256 || (1 << g.bpp) === activePalette.colors.length;
+    return isDirectColorMode(g, activePalette);
   });
 
   $effect(() => {
@@ -516,6 +540,47 @@
     }
   }
 
+  function importTracingImage() {
+    if (!activeGraphic || !activeGraphic.isSprite()) return;
+    traceInputRef.click();
+  }
+
+  async function handleTraceImageSelect(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !activeGraphic || !activeGraphic.isSprite()) return;
+    input.value = '';
+    try {
+      const { dataUrl, width, height } = await readTracingImageFile(file);
+      pushHistorySnapshot();
+      activeGraphic.tracingImage = createInitialTracingImage(
+        activeGraphic.width,
+        activeGraphic.height,
+        width,
+        height,
+        dataUrl
+      );
+      isAdjustingTracing = true;
+      notifyGraphicChange();
+    } catch (err) {
+      alert(`Failed to load tracing image: ${err}`);
+    }
+  }
+
+  function clearTracingImage() {
+    if (!activeGraphic?.tracingImage) return;
+    pushHistorySnapshot();
+    activeGraphic.tracingImage = null;
+    isAdjustingTracing = false;
+    notifyGraphicChange();
+  }
+
+  function handleTracingOpacityChange(val: number) {
+    if (!activeGraphic?.tracingImage) return;
+    activeGraphic.tracingImage.opacity = Math.max(0.05, Math.min(1, val));
+    notifyGraphicChange();
+  }
+
   function exportPng() {
     if (!activeGraphic) return;
     const canvas = document.createElement('canvas');
@@ -530,7 +595,7 @@
       for (let x = 0; x < w; x++) {
         const val = activeGraphic.get(x, y);
         if (val === null || activeGraphic.transparentSlot === val) continue;
-        const col = activePalette.colors[activeGraphic.slots[val] ?? 0];
+        const col = slotColor(activeGraphic, activePalette, val);
         ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
         ctx.fillRect(x, y, 1, 1);
       }
@@ -817,7 +882,25 @@
 
     if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
 
+    if (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (isAdjustingTracing) {
+        e.preventDefault();
+        isAdjustingTracing = false;
+        return;
+      }
+      if (canvasRef?.hasFloatingPaste()) {
+        e.preventDefault();
+        canvasRef.commitFloatingPaste();
+        return;
+      }
+    }
+
     if (e.key === 'Escape' || e.code === 'Escape') {
+      if (isAdjustingTracing) {
+        e.preventDefault();
+        isAdjustingTracing = false;
+        return;
+      }
       if (canvasRef?.hasFloatingPaste()) {
         e.preventDefault();
         canvasRef.cancelFloatingPaste();
@@ -1100,6 +1183,14 @@
   onchange={handleCsvSelect}
 />
 
+<input
+  type="file"
+  accept="image/png,image/jpeg,image/jpg,image/webp"
+  style="display: none;"
+  bind:this={traceInputRef}
+  onchange={handleTraceImageSelect}
+/>
+
 <div class="app-shell">
   <MenuBar
     canUndo={historyVersion >= 0 && history.canUndo()}
@@ -1127,6 +1218,10 @@
     onDeselect={handleDeselect}
     isCharset={activeGraphic?.isCharset() ?? false}
     isScreen={activeGraphic?.isScreen() ?? false}
+    isSprite={activeGraphic?.isSprite() ?? false}
+    hasTracingImage={Boolean(activeGraphic?.tracingImage)}
+    onImportTracingImage={importTracingImage}
+    onClearTracingImage={clearTracingImage}
     charsets={project.graphics.filter((g) => g.isCharset())}
     currentCharsetName={activeGraphic?.isScreen() ? (project.findCharsetForScreen(activeGraphic)?.name ?? activeGraphic.screenInfo()?.charsetId) : undefined}
     onSelectCharset={(charsetId) => {
@@ -1189,6 +1284,13 @@
         canInvert={activeGraphic ? activeGraphic.depth === 2 : false}
         isScreen={activeGraphic?.isScreen() ?? false}
         isCharset={activeGraphic?.isCharset() ?? false}
+        hasTracingImage={Boolean(activeGraphic?.tracingImage)}
+        isAdjustingTracing={isAdjustingTracing}
+        tracingOpacity={activeGraphic?.tracingImage?.opacity ?? 0.5}
+        onToggleAdjustTracing={() => (isAdjustingTracing = !isAdjustingTracing)}
+        onClearTracingImage={clearTracingImage}
+        onImportTracingImage={importTracingImage}
+        onTracingOpacityChange={handleTracingOpacityChange}
         onClear={handleClear}
         onInvert={handleInvert}
         onShift={handleShift}
@@ -1216,6 +1318,7 @@
           bind:activeCharIndex
           bind:zoomIndex
           {showGrid}
+          bind:isAdjustingTracing={isAdjustingTracing}
           onSnapshot={pushHistorySnapshot}
           onPixelChange={markDirty}
           onColorChange={notifyGraphicChange}
@@ -1225,6 +1328,10 @@
           }}
           onHoverChange={(pt) => (hoverPt = pt)}
           onClear={handleClear}
+          onTracingChange={() => {
+            stateVersion++;
+            markDirty();
+          }}
         />
       {/if}
     </main>
@@ -1288,6 +1395,7 @@
 
   <StatusBar
     graphic={activeGraphic}
+    palette={activePalette}
     projectRevision={stateVersion}
     {hoverPt}
     zoom={currentZoom}

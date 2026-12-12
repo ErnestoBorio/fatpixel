@@ -70,7 +70,7 @@ describe('importCsv', () => {
     expect(logo.bpp).toBe(2);
     expect(logo.depth).toBe(4);
     expect(logo.pixelAspectRatio).toBe('2:1');
-    expect(logo.palette.id).toBe('drean-64');
+    expect(logo.palette.id).toBe('drean16');
     expect(logo.slots).toEqual([1, 0, 9, 7]);
     expect(logo.pixels.length).toBe(18 * 17);
 
@@ -80,8 +80,8 @@ describe('importCsv', () => {
     expect(logo.get(9, 5)).toBe(3); // white eye (slot 3 -> color 7)
     expect(logo.get(8, 4)).toBe(2); // brown fur (slot 2 -> color 9)
 
-    // Verify rendered colors via Drean 64 palette
-    const dreanPal = getBuiltinPalette('drean-64')!;
+    // Verify rendered colors via Drean16 palette
+    const dreanPal = getBuiltinPalette('drean16')!;
     expect(slotColor(logo, dreanPal, 0)).toEqual({ r: 0, g: 0, b: 255 }); // Blue background
     expect(slotColor(logo, dreanPal, 1)).toEqual({ r: 0, g: 0, b: 0 });   // Black outline
     expect(slotColor(logo, dreanPal, 2)).toEqual({ r: 139, g: 69, b: 19 }); // Brown fur
@@ -107,7 +107,7 @@ describe('importCsv', () => {
     expect(logoGraphic.bpp).toBe(2);
     expect(logoGraphic.depth).toBe(4);
     expect(logoGraphic.pixelAspectRatio).toBe('2:1');
-    expect(logoGraphic.palette.id).toBe('drean-64');
+    expect(logoGraphic.palette.id).toBe('drean16');
     expect(logoGraphic.slots).toEqual([1, 0, 9, 7]);
   });
 
@@ -126,7 +126,7 @@ describe('importCsv', () => {
 
   it('exports and imports a Charset with # Fatpixel header in sequential ROM order', () => {
     const charset = Graphic.newCharset('PETSCII', 8, 8, 256, 16);
-    charset.palette = { kind: 'builtin', id: 'drean-64' };
+    charset.palette = { kind: 'builtin', id: 'drean16' };
     charset.pixelAspectRatio = '1:1';
     // Draw a pattern in Char 0
     charset.setCharPixel(0, 0, 0, 1);
@@ -140,7 +140,7 @@ describe('importCsv', () => {
     expect(lines.length).toBe(1 + 256 * 8); // 1 header line + 2048 scanlines
 
     // Verify header line
-    expect(lines[0]).toBe('# Fatpixel; charset; PETSCII; 8x8; 1bpp; 1:1; Drean 64');
+    expect(lines[0]).toBe('# Fatpixel; charset; PETSCII; 8x8; 1bpp; 1:1; Drean16');
 
     // Verify Char 0 scanline 0 (line 1)
     expect(lines[1]).toBe('1,0,0,0,0,0,0,0');
@@ -159,7 +159,7 @@ describe('importCsv', () => {
     expect(imported.height).toBe(8);
     expect(imported.bpp).toBe(1);
     expect(imported.pixelAspectRatio).toBe('1:1');
-    expect(imported.palette.id).toBe('drean-64');
+    expect(imported.palette.id).toBe('drean16');
     expect(imported.charsetInfo()?.charCount).toBe(256);
     expect(imported.getCharPixel(0, 0, 0)).toBe(1);
     expect(imported.getCharPixel(0, 7, 7)).toBe(1);
@@ -223,6 +223,27 @@ describe('importCsv', () => {
     expect(imported.getScreenCellColor(0, 0, 0)).toBe(0);
     expect(imported.getScreenCellColor(0, 0, 1)).toBe(1);
     expect(imported.getScreenCellColor(3, 2, 1)).toBe(7);
+  });
+
+  it('exports and imports 5bpp, 6bpp, and 7bpp sprites via CSV', () => {
+    for (const [bpp, depth, palId, palName, val] of [
+      [5, 32, 'drean32', 'Drean32', 31],
+      [6, 64, 'nes', 'NES', 63],
+      [7, 128, 'vga', 'VGA', 127],
+    ] as const) {
+      const sprite = Graphic.newSprite(`S${bpp}`, 4, 2, depth, 'hires');
+      sprite.palette = { kind: 'builtin', id: palId };
+      sprite.set(0, 0, val);
+
+      const csv = exportGraphicToCsv(sprite);
+      expect(csv).toContain(`# Fatpixel; sprite; S${bpp}; 4x2; ${bpp}bpp; 1:1; ${palName}`);
+
+      const imported = parseCsvToGraphic(csv);
+      expect(imported.bpp).toBe(bpp);
+      expect(imported.depth).toBe(depth);
+      expect(imported.palette.id).toBe(palId);
+      expect(imported.get(0, 0)).toBe(val);
+    }
   });
 });
 
