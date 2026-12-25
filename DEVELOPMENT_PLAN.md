@@ -17,7 +17,7 @@ A lightweight, browser-based pixel art editor specifically built for retro graph
 
 ---
 
-## 2. Current Implementation Status (v0.8.0)
+## 2. Current Implementation Status (v0.9.0)
 
 - [x] **Data Model**: Sprites, Charsets, and Screens with configurable dimensions (width, height, cell size `8×8`, `16×16`, and character matrices `Columns × Rows`).
 - [x] **Bit Depths (BPP)**: 1 through 8 bits per pixel.
