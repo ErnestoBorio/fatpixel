@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Project } from '../model/project';
-  import type { Graphic } from '../model/graphic';
+  import type { Bpp, Graphic } from '../model/graphic';
   import { CHARSET_PRESETS, type CharsetPresetType } from '../model/defaultCharset';
   import GraphicThumbnail from './GraphicThumbnail.svelte';
 
@@ -10,6 +10,7 @@
     projectRevision = 0,
     onBeforeChange,
     onGraphicChange,
+    onBppChange,
     onAddSprite,
     onAddCharset,
     onAddScreen,
@@ -22,6 +23,7 @@
     projectRevision?: number;
     onBeforeChange?: () => void;
     onGraphicChange?: () => void;
+    onBppChange?: (bpp: Bpp) => void;
     onAddSprite?: () => void;
     onAddCharset?: (preset?: CharsetPresetType) => void;
     onAddScreen?: () => void;
@@ -216,12 +218,7 @@
                 : `${bppVal} bpp (${reqColors} colors)`}
               onclick={() => {
                 if (isDisabled || activeGraphic.bpp === bppVal) return;
-                onBeforeChange?.();
-                activeGraphic.setBpp(
-                  bppVal as any,
-                  project.isCharsetInUse(activeGraphic) ? undefined : palCount
-                );
-                onGraphicChange?.();
+                onBppChange?.(bppVal as Bpp);
               }}
             >
               {bppVal}

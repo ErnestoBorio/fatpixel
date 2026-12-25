@@ -236,6 +236,55 @@ describe('Bit depth in the app', () => {
   });
 });
 
+describe('Selected drawing color', () => {
+  const setBpp = (bpp: number) => {
+    Array.from(target.querySelectorAll<HTMLButtonElement>('.bpp-btn'))
+      .find((b) => b.textContent?.trim() === String(bpp))!
+      .click();
+    flushSync();
+  };
+  const selection = () => target.querySelector('.swatch-labels')!.textContent!.replace(/\s+/g, ' ').trim();
+  const slotted = (name: string) => {
+    const sprite = Graphic.newSprite(name, 4, 1, 4);
+    sprite.slots = [6, 14, 1, 11];
+    return sprite;
+  };
+
+  it('stays the same through bit depth changes, undo and redo', () => {
+    seed(new Project('p', [slotted('s')]), { isDirty: false, primary: 3, secondary: 0 });
+    start();
+    expect(selection()).toBe('L: Slot 3 R: Slot 0 (BG)');
+    setBpp(4);
+    expect(selection()).toBe('L: Color #11 R: Color #6');
+    setBpp(2);
+    expect(selection()).toBe('L: Slot 3 R: Slot 0 (BG)');
+    undo();
+    expect(selection()).toBe('L: Color #11 R: Color #6');
+    undo();
+    expect(selection()).toBe('L: Slot 3 R: Slot 0 (BG)');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, bubbles: true }));
+    flushSync();
+    expect(selection()).toBe('L: Color #11 R: Color #6');
+  });
+
+  it('falls back to a valid slot when the color is not in any slot', () => {
+    seed(new Project('p', [Graphic.newSprite('s', 4, 1, 16)]), { isDirty: false, primary: 12, secondary: 0 });
+    start();
+    expect(selection()).toContain('L: Color #12');
+    setBpp(2);
+    expect(selection()).toBe('L: Slot 3 R: Slot 0 (BG)');
+  });
+
+  it('stays a slot number for charsets used by a screen', () => {
+    const charset = Graphic.newCharset('c', 8, 8, 4);
+    charset.slots = [6, 14];
+    seed(new Project('p', [charset, Graphic.newScreen('scr', 4, 4, 'c')]), { isDirty: false, primary: 1, secondary: 0 });
+    start();
+    setBpp(4);
+    expect(selection()).toContain('L: Color #1 ');
+  });
+});
+
 describe('Sprite previews', () => {
   it('do not shift when the whole sprite already fits', () => {
     vi.stubGlobal('innerWidth', 1400);

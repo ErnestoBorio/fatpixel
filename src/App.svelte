@@ -329,6 +329,41 @@
     notifyGraphicChange();
   }
 
+  /** Remembers which palette colors the left and right buttons draw with. */
+  function captureDrawColors(g: Graphic) {
+    const direct = isDirectColorMode(g, project.paletteOf(g));
+    return {
+      paletteId: g.palette.id,
+      depth: g.depth,
+      primary: direct ? primary : (g.slots[primary] ?? primary),
+      secondary: direct ? secondary : (g.slots[0] ?? 0),
+    };
+  }
+
+  /** Selects the remembered colors again after a bit depth change on the same palette. */
+  function restoreDrawColors(before: ReturnType<typeof captureDrawColors>, g: Graphic) {
+    if (g.depth === before.depth || g.palette.id !== before.paletteId) return;
+    // Pixels of a charset used by a screen are still slot numbers, so its selection is too
+    if (project.isCharsetInUse(g)) return;
+    if (isDirectColorMode(g, project.paletteOf(g))) {
+      primary = before.primary;
+      secondary = before.secondary;
+    } else if (g.slots[primary] !== before.primary || primary >= g.depth) {
+      const slot = g.slots.indexOf(before.primary);
+      if (slot >= 0) primary = slot;
+    }
+  }
+
+  function handleBppChange(bpp: Bpp) {
+    const g = activeGraphic;
+    if (!g) return;
+    pushHistorySnapshot();
+    const drawColors = captureDrawColors(g);
+    g.setBpp(bpp, project.isCharsetInUse(g) ? undefined : project.paletteOf(g).colors.length);
+    restoreDrawColors(drawColors, g);
+    notifyGraphicChange();
+  }
+
   function handleApplyPreset(presetId: string) {
     const g = project.graphics[activeGraphicIndex];
     if (!g) return;
@@ -336,6 +371,8 @@
     if (!preset) return;
 
     pushHistorySnapshot();
+
+    const drawColors = captureDrawColors(g);
 
     // 1. Set palette
     const samePalette = g.palette.id === preset.paletteId;
@@ -367,7 +404,8 @@
       g.slots = g.slots.map((s) => s % palCount);
     }
 
-    // 4. Clamp primary / secondary
+    // 4. Keep the drawing colors, and clamp them to the palette
+    restoreDrawColors(drawColors, g);
     if (primary >= palCount) {
       primary = Math.max(0, palCount - 1);
     }
@@ -436,28 +474,27 @@
     historyVersion++;
   }
 
+  function restoreSnapshot(snapshot: ProjectSnapshot) {
+    const before = activeGraphic;
+    const drawColors = before && captureDrawColors(before);
+    project.graphics = snapshot.graphics;
+    activeGraphicIndex = Math.min(snapshot.activeGraphicIndex, project.graphics.length - 1);
+    const after = project.graphics[activeGraphicIndex];
+    if (drawColors && after?.name === before.name) restoreDrawColors(drawColors, after);
+    historyVersion++;
+    notifyGraphicChange();
+  }
+
   function handleUndo() {
     canvasRef?.commitFloatingPaste();
-    const current = createProjectSnapshot();
-    const prev = history.undo(current);
-    if (prev) {
-      project.graphics = prev.graphics;
-      activeGraphicIndex = Math.min(prev.activeGraphicIndex, project.graphics.length - 1);
-      historyVersion++;
-      notifyGraphicChange();
-    }
+    const prev = history.undo(createProjectSnapshot());
+    if (prev) restoreSnapshot(prev);
   }
 
   function handleRedo() {
     canvasRef?.commitFloatingPaste();
-    const current = createProjectSnapshot();
-    const next = history.redo(current);
-    if (next) {
-      project.graphics = next.graphics;
-      activeGraphicIndex = Math.min(next.activeGraphicIndex, project.graphics.length - 1);
-      historyVersion++;
-      notifyGraphicChange();
-    }
+    const next = history.redo(createProjectSnapshot());
+    if (next) restoreSnapshot(next);
   }
 
   function triggerDownload(fileName: string) {
@@ -1448,6 +1485,7 @@
           bind:active={activeGraphicIndex}
           onBeforeChange={pushHistorySnapshot}
           onGraphicChange={notifyGraphicChange}
+          onBppChange={handleBppChange}
           onAddSprite={addSprite}
           onAddCharset={addCharset}
           onAddScreen={addScreen}
