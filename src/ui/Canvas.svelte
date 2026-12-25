@@ -139,6 +139,7 @@
   let traceStartMouseX = 0;
   let traceStartMouseY = 0;
   let traceStartImage = $state<TracingImage | null>(null);
+  let traceSnapshotTaken = false;
   let hoveredTraceHandle = $state<'tl' | 'tr' | 'br' | 'bl' | null>(null);
   let isHoveringTraceImage = $state(false);
   let tracingCursor = $state<string>('');
@@ -561,7 +562,7 @@
             const bgIdx = isDirect ? secondary : (graphic.slots[0] ?? 0);
             graphic.setScreenCellColors(gx, gy, Array.from({ length: graphic.depth }, () => bgIdx));
             changed = true;
-          } else if (setPixelVal(gx, gy, 0)) {
+          } else if (setPixelVal(gx, gy, graphic.backgroundValue)) {
             changed = true;
           }
         }
@@ -784,8 +785,8 @@
       }
     }
 
-    // Drawing background matching slot 0 (00 BG)
-    const bg = slotColor(graphic, palette, 0);
+    // Drawing background: the transparent color, or slot 0 (00 BG)
+    const bg = slotColor(graphic, palette, graphic.backgroundValue);
 
     if (isScreen) {
       ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
@@ -1373,7 +1374,8 @@
     const w = graphic.width;
     const h = graphic.height;
     const aspect = graphic.pixelMode === 'wide' ? 2 : 1;
-    const bg = slotColor(graphic, palette, 0);
+    const bgValue = graphic.backgroundValue;
+    const bg = slotColor(graphic, palette, bgValue);
     const bgCss = `rgb(${bg.r},${bg.g},${bg.b})`;
 
     // 1x Preview (1:1 pixels)
@@ -1391,7 +1393,7 @@
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const val = graphic.get(x, y);
-            if (val === null || val === 0 || graphic.transparentSlot === val) continue;
+            if (val === null || val === bgValue) continue;
             const col = slotColor(graphic, palette, val);
             ctx1.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             ctx1.fillRect(x * aspect, y, aspect, 1);
@@ -1433,7 +1435,7 @@
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
               const val = graphic.get(x, y);
-              if (val === null || val === 0 || graphic.transparentSlot === val) continue;
+              if (val === null || val === bgValue) continue;
               const col = slotColor(graphic, palette, val);
               ctx2.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
               ctx2.fillRect(x * aspect * 2, y * 2, aspect * 2, 2);
@@ -1462,7 +1464,7 @@
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
               const val = graphic.get(x, y);
-              if (val === null || val === 0 || graphic.transparentSlot === val) continue;
+              if (val === null || val === bgValue) continue;
               const col = slotColor(graphic, palette, val);
               ctx3.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
               ctx3.fillRect(x * aspect * 3, y * 3, aspect * 3, 3);
@@ -1507,15 +1509,19 @@
       shiftY = h / 2 - visibleCenterSpriteY;
     }
 
-    if (preview1xCanvasElem) {
-      preview1xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect)}px, ${Math.round(shiftY)}px)`;
-    }
-    if (preview2xCanvasElem) {
-      preview2xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect * 2)}px, ${Math.round(shiftY * 2)}px)`;
-    }
-    if (preview3xCanvasElem) {
-      preview3xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect * 3)}px, ${Math.round(shiftY * 3)}px)`;
-    }
+    // A preview that already shows the whole sprite stays put, so shifting never clips it
+    const shiftPreview = (elem: HTMLCanvasElement | null, scale: number) => {
+      if (!elem) return;
+      const viewport = elem.parentElement;
+      const fitsX = viewport !== null && w * aspect * scale <= viewport.clientWidth;
+      const fitsY = viewport !== null && h * scale <= viewport.clientHeight;
+      const x = fitsX ? 0 : Math.round(shiftX * aspect * scale);
+      const y = fitsY ? 0 : Math.round(shiftY * scale);
+      elem.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    shiftPreview(preview1xCanvasElem, 1);
+    shiftPreview(preview2xCanvasElem, 2);
+    shiftPreview(preview3xCanvasElem, 3);
   }
 
   function applyStrokePoints(points: Point[], value: number) {
@@ -1533,6 +1539,13 @@
 
   function pushHistory() {
     onSnapshot?.();
+  }
+
+  // One undo step per drag, taken before the tracing image first moves
+  function pushTracingHistoryOnce() {
+    if (traceSnapshotTaken) return;
+    traceSnapshotTaken = true;
+    pushHistory();
   }
 
   function getScreenPaintSlotAndColor(isRight: boolean): { slot: number; color: number } {
@@ -1604,6 +1617,7 @@
         traceStartMouseX = (canvasX - offsetX) / pxW;
         traceStartMouseY = (canvasY - offsetY) / pxH;
         traceStartImage = { ...graphic.tracingImage };
+        traceSnapshotTaken = false;
         return;
       }
       if (isInsideTracingImage(canvasX, canvasY)) {
@@ -1611,6 +1625,7 @@
         traceStartMouseX = (canvasX - offsetX) / pxW;
         traceStartMouseY = (canvasY - offsetY) / pxH;
         traceStartImage = { ...graphic.tracingImage };
+        traceSnapshotTaken = false;
         return;
       }
       if (e.button === 1 || effectiveTool === 'pan') {
@@ -1896,6 +1911,7 @@
         graphicHeight: graphic.height,
         preserveAspect: !e.shiftKey,
       });
+      pushTracingHistoryOnce();
       graphic.tracingImage = {
         ...graphic.tracingImage,
         x: scaled.x,
@@ -1924,6 +1940,7 @@
         graphic.width,
         graphic.height
       );
+      pushTracingHistoryOnce();
       graphic.tracingImage = {
         ...graphic.tracingImage,
         x: clamped.x,
@@ -2057,8 +2074,6 @@
       isScalingTrace = false;
       isDraggingTrace = false;
       traceStartImage = null;
-      onSnapshot?.();
-      onTracingChange?.();
       redraw();
       return;
     }

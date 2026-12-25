@@ -1,10 +1,21 @@
 import type { Graphic } from './graphic';
 import { BUILTIN_PALETTES, getBuiltinPalette } from './palette';
 
+/** Escapes the characters that would break the `;`-separated header. Undone by the importer. */
+function escapeHeaderText(text: string): string {
+  return text
+    .replace(/%(?=3B|0A|0D|25)/gi, '%25')
+    .replace(/;/g, '%3B')
+    .replace(/\n/g, '%0A')
+    .replace(/\r/g, '%0D');
+}
+
 /**
  * Formats the standard FatPixel metadata header for CSV exports.
  * Format:
- * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>
+ * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>[; charset: <name>][; slots: <n,n,...>]
+ *
+ * Slots are only written when they differ from the default 0,1,2,...
  *
  * Examples:
  * # Fatpixel; charset; PETSCII; 8x8; 1bpp; 1:1; Drean16
@@ -20,7 +31,7 @@ export function formatFatpixelCsvHeader(graphic: Graphic): string {
     const sInfo = graphic.screenInfo();
     size = `${sInfo?.columns ?? 40}x${sInfo?.rows ?? 25}`;
   }
-  const name = graphic.name;
+  const name = escapeHeaderText(graphic.name);
   const bpp = `${graphic.bpp}bpp`;
   const aspect = graphic.pixelAspectRatio;
 
@@ -38,8 +49,11 @@ export function formatFatpixelCsvHeader(graphic: Graphic): string {
   if (graphic.isScreen()) {
     const sInfo = graphic.screenInfo();
     if (sInfo?.charsetId) {
-      header += `; charset: ${sInfo.charsetId}`;
+      header += `; charset: ${escapeHeaderText(sInfo.charsetId)}`;
     }
+  }
+  if (graphic.slots.some((color, slot) => color !== slot)) {
+    header += `; slots: ${graphic.slots.join(',')}`;
   }
   return header;
 }

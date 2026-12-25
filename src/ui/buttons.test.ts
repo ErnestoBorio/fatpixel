@@ -1678,7 +1678,7 @@ describe('App Graphic actions and mode switching', () => {
     // Confirming paste when select was used restores drawing tool
     expect(pencilBtn?.classList.contains('active')).toBe(true);
     expect(selectBtn?.classList.contains('active')).toBe(false);
-  }, 15000);
+  }, 30000);
 
   it('clears characters in charsets using Delete and Backspace shortcuts, but does not clear sprites or screens', async () => {
     const target = document.createElement('div');

@@ -245,5 +245,25 @@ describe('importCsv', () => {
       expect(imported.get(0, 0)).toBe(val);
     }
   });
-});
 
+  it('keeps slot colors when exporting and importing sprites, charsets and screens', () => {
+    const slots = [6, 14, 1, 11];
+    const sprite = Graphic.newSprite('S', 4, 1, 4);
+    const charset = Graphic.newCharset('C', 8, 8, 2);
+    charset.setBpp(2);
+    const screen = Graphic.newScreen('Scr', 2, 2, 'C', 4);
+    for (const g of [sprite, charset, screen]) {
+      g.slots = [...slots];
+      expect(parseCsvToGraphic(exportGraphicToCsv(g)).slots).toEqual(slots);
+    }
+  });
+
+  it('keeps names containing header separators', () => {
+    for (const name of ['a;b', '50% grey; dark', 'literal %3B and %25']) {
+      const sprite = Graphic.newSprite(name, 2, 2);
+      const screen = Graphic.newScreen(name, 2, 2, name);
+      expect(parseCsvToGraphic(exportGraphicToCsv(sprite)).name).toBe(name);
+      expect(parseCsvToGraphic(exportGraphicToCsv(screen)).screenInfo()?.charsetId).toBe(name);
+    }
+  });
+});

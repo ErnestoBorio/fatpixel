@@ -182,7 +182,7 @@ export function convertClipboardPixels(
   // Target is 1bpp (2 colors / monochrome)
   if (targetGraphic.depth === 2) {
     for (let i = 0; i < len; i++) {
-      result[i] = item.pixels[i] > 0 ? 1 : 0;
+      result[i] = item.pixels[i] === (item.transparentSlot ?? 0) ? 0 : 1;
     }
     return result;
   }
@@ -229,7 +229,7 @@ export function convertClipboardPixels(
 
   if (item.rgbColors && item.rgbColors.length === len) {
     for (let i = 0; i < len; i++) {
-      if (item.pixels[i] === 0 || item.pixels[i] === item.transparentSlot) {
+      if (item.pixels[i] === (item.transparentSlot ?? 0)) {
         result[i] = targetGraphic.transparentSlot ?? 0;
         continue;
       }

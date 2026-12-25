@@ -122,92 +122,86 @@ export function rectPoints(x0: number, y0: number, x1: number, y1: number, fille
   return points;
 }
 
+/**
+ * Ellipse inscribed in the box between two corners, inclusive (Zingl's integer algorithm).
+ * Works for odd and even sizes, and never draws outside the box.
+ */
 export function ellipsePoints(x0: number, y0: number, x1: number, y1: number, filled: boolean): Point[] {
   const minX = Math.min(x0, x1);
   const maxX = Math.max(x0, x1);
   const minY = Math.min(y0, y1);
   const maxY = Math.max(y0, y1);
-
-  const rx = (maxX - minX) / 2;
-  const ry = (maxY - minY) / 2;
-  if (rx <= 0 || ry <= 0) {
+  const a = maxX - minX;
+  const b = maxY - minY;
+  if (a === 0 || b === 0) {
     return rectPoints(x0, y0, x1, y1, filled);
   }
 
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const points: Point[] = [];
+  // Leftmost and rightmost outline pixels of each row, used to fill
+  const rowStart = new Array<number>(b + 1).fill(Infinity);
+  const rowEnd = new Array<number>(b + 1).fill(-Infinity);
+  const outline: Point[] = [];
+  const visited = new Set<number>();
+  const plot = (x: number, y: number) => {
+    if (x < minX || x > maxX || y < minY || y > maxY) return;
+    const row = y - minY;
+    const key = row * (a + 1) + (x - minX);
+    if (visited.has(key)) return;
+    visited.add(key);
+    outline.push({ x, y });
+    rowStart[row] = Math.min(rowStart[row], x);
+    rowEnd[row] = Math.max(rowEnd[row], x);
+  };
 
-  if (filled) {
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        const nx = (x - cx) / rx;
-        const ny = (y - cy) / ry;
-        if (nx * nx + ny * ny <= 1.05) {
-          points.push({ x, y });
-        }
-      }
+  const oddB = b & 1;
+  let dx = 4 * (1 - a) * b * b;
+  let dy = 4 * (oddB + 1) * a * a;
+  let err = dx + dy + oddB * a * a;
+  const stepX = 8 * b * b;
+  const stepY = 8 * a * a;
+
+  // Start at the middle rows, on the left and right edges, and work towards top and bottom
+  let left = minX;
+  let right = maxX;
+  let bottom = minY + Math.floor((b + 1) / 2);
+  let top = bottom - oddB;
+
+  do {
+    plot(right, bottom);
+    plot(left, bottom);
+    plot(left, top);
+    plot(right, top);
+    const e2 = 2 * err;
+    if (e2 <= dy) {
+      bottom++;
+      top--;
+      dy += stepY;
+      err += dy;
     }
-  } else {
-    // Midpoint ellipse perimeter
-    const visited = new Set<string>();
-    const addPt = (x: number, y: number) => {
-      const key = `${x},${y}`;
-      if (!visited.has(key)) {
-        visited.add(key);
-        points.push({ x, y });
-      }
-    };
-
-    let x = 0;
-    let y = Math.round(ry);
-    let d1 = ry * ry - rx * rx * ry + 0.25 * rx * rx;
-    let dx = 2 * ry * ry * x;
-    let dy = 2 * rx * rx * y;
-
-    const plotSymmetric = (px: number, py: number) => {
-      addPt(Math.round(cx + px), Math.round(cy + py));
-      addPt(Math.round(cx - px), Math.round(cy + py));
-      addPt(Math.round(cx + px), Math.round(cy - py));
-      addPt(Math.round(cx - px), Math.round(cy - py));
-    };
-
-    while (dx < dy) {
-      plotSymmetric(x, y);
-      if (d1 < 0) {
-        x++;
-        dx += 2 * ry * ry;
-        d1 += dx + ry * ry;
-      } else {
-        x++;
-        y--;
-        dx += 2 * ry * ry;
-        dy -= 2 * rx * rx;
-        d1 += dx - dy + ry * ry;
-      }
+    if (e2 >= dx || 2 * err > dy) {
+      left++;
+      right--;
+      dx += stepX;
+      err += dx;
     }
+  } while (left <= right);
 
-    let d2 =
-      ry * ry * ((x + 0.5) * (x + 0.5)) +
-      rx * rx * ((y - 1) * (y - 1)) -
-      rx * rx * ry * ry;
-
-    while (y >= 0) {
-      plotSymmetric(x, y);
-      if (d2 > 0) {
-        y--;
-        dy -= 2 * rx * rx;
-        d2 += rx * rx - dy;
-      } else {
-        y--;
-        x++;
-        dx += 2 * ry * ry;
-        dy -= 2 * rx * rx;
-        d2 += dx - dy + rx * rx;
-      }
-    }
+  // Very narrow ellipses finish early: extend the tips to the top and bottom edges
+  while (bottom - top <= b) {
+    plot(left - 1, bottom);
+    plot(right + 1, bottom++);
+    plot(left - 1, top);
+    plot(right + 1, top--);
   }
 
+  if (!filled) return outline;
+
+  const points: Point[] = [];
+  for (let row = 0; row <= b; row++) {
+    for (let x = rowStart[row]; x <= rowEnd[row]; x++) {
+      points.push({ x, y: minY + row });
+    }
+  }
   return points;
 }
 

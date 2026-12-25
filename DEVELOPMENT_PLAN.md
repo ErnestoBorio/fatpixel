@@ -1,6 +1,6 @@
 # FatPixel — Development Plan
 
-A lightweight, browser-based pixel art editor specifically built for retro graphics (1, 2, 3, 4, 8 bpp; 1:1 and 2:1 fat pixel aspect ratios; 2–256 color palettes).
+A lightweight, browser-based pixel art editor specifically built for retro graphics (1–8 bpp; 1:1 and 2:1 fat pixel aspect ratios; 2–256 color palettes).
 
 ---
 
@@ -17,23 +17,24 @@ A lightweight, browser-based pixel art editor specifically built for retro graph
 
 ---
 
-## 2. Current Implementation Status (v0.7.0)
+## 2. Current Implementation Status (v0.8.0)
 
 - [x] **Data Model**: Sprites, Charsets, and Screens with configurable dimensions (width, height, cell size `8×8`, `16×16`, and character matrices `Columns × Rows`).
-- [x] **Bit Depths (BPP)**: 1, 2, 3, 4, and 8 bits per pixel.
+- [x] **Bit Depths (BPP)**: 1 through 8 bits per pixel.
 - [x] **Pixel Aspect Ratios**: 1:1 (square) and 2:1 (wide *fat pixels*).
 - [x] **Palettes**: 2, 4, 8, 16, 32, 64, 128, and 256 colors. Pre-loaded with C64 Pepto, Drean 64, ZX Spectrum, Amstrad CPC, MSX, VGA 256, Game Boy, NES, etc.
 - [x] **Drawing & Geometry**: Pencil, Line (Bresenham), Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate 90°, Flip H/V.
 - [x] **Screen Editing**: Character stamp tool (`T`), per-cell Color tool (`K`) across all slots, Eyedropper, character matrix status indicators.
+- [x] **Tracing Images**: Place, scale, and fade a reference image behind a sprite.
 - [x] **Selection, Copy & Paste**: Marching ants marquee selection, floating movable paste layer, crosshair/4-way drag cursor, merge on Enter or tool switch, clipboard color/bpp matching.
 - [x] **macOS Pro App GUI Design**: Translucent frosted glass navigation, macOS segmented controls, tactile buttons, SF Pro typography, slim floating scrollbars, and floating HUD toolbars.
 - [x] **Navigation & Viewport**: Infinite zoom (1×–64×), pan, pixel grid toggle.
 - [x] **Project File (`.pxp`)**: Save, Save As, Open, auto-persisted local browser state.
 - [x] **Current I/O**:
-  - PNG Export (32bpp RGBA).
+  - PNG Export (32bpp RGBA; Screens render with their charset and cell colors).
   - PNG Import (auto-adapts colors to 8bpp VGA sprite with nearest Euclidean RGB matching).
   - Raw Binary (`.bin`) Export (Screen RAM and per-slot Color RAM for Screens, packed font ROM for Charsets, packed raster for Sprites).
-  - CSV Export (prefixed with metadata header `# Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect>; <palette>`; decimal slot index per pixel; row-major for sprites; sequential ROM order by character for charsets; matrix sections for screen characters and cell colors).
+  - CSV Export (prefixed with metadata header `# Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect>; <palette>[; charset: <name>][; slots: <n,n,...>]`; decimal slot index per pixel; row-major for sprites; sequential ROM order by character for charsets; matrix sections for screen characters and cell colors).
   - CSV Import (reads `# Fatpixel; ...` header to auto-configure kind, name, size, bpp, aspect ratio, and palette; supports Screens, Sprites, Charsets, and petscii.krissz.hu charsets).
 
 ---
@@ -104,7 +105,8 @@ Each feature will be implemented incrementally with dedicated parsers/serializer
   - "Copy as Assembly (`.byte` / `db`)" with KickAssembler, ca65, and RGBDS syntax toggles.
   - "Copy as BASIC DATA" with line number and step options.
 - [ ] **Step 3: Raw Binary Charset / Font I/O**
-  - Raw 1bpp 8×8 binary (`.bin` / `.rom` / `.fnt`) import and export for charsets.
+  - [x] Raw packed binary (`.bin`) export for charsets.
+  - [ ] Raw 1bpp 8×8 binary (`.bin` / `.rom` / `.fnt`) import for charsets.
   - C64 2048-byte character ROM support.
 - [ ] **Step 4: Indexed PNG (`PLTE`) Export & Palette-Preserving Import**
   - Pure TypeScript indexed PNG encoder (`IHDR`, `PLTE`, `tRNS`, `IDAT`, `IEND`).

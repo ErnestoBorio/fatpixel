@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, untrack, tick } from 'svelte';
   import { Project } from './model/project';
-  import { Graphic, type Bpp } from './model/graphic';
-  import { isDirectColorMode, slotColor } from './model/render';
+  import { Graphic, depthFromBpp, type Bpp } from './model/graphic';
+  import { isDirectColorMode, renderScreenPixels, slotColor } from './model/render';
   import { History, type ProjectSnapshot, cloneProjectSnapshot } from './model/history';
   import type { ToolType } from './tools';
   import { ZOOM_LEVELS, type BrushShape, type Point } from './raster';
@@ -11,9 +11,9 @@
   import ToolsPanel from './ui/ToolsPanel.svelte';
   import GraphicsPanel from './ui/GraphicsPanel.svelte';
   import MenuBar from './ui/MenuBar.svelte';
-  import StatusBar from './ui/StatusBar.svelte';
+  import StatusBar, { type SaveStatus } from './ui/StatusBar.svelte';
   import HelpModal, { type HelpTab } from './ui/HelpModal.svelte';
-  import { defaultPalette, type Palette } from './model/palette';
+  import { defaultPalette, getBuiltinPalette, type Palette } from './model/palette';
   import {
     saveAllToStorage,
     loadAllFromStorage,
@@ -101,8 +101,9 @@
       return g?.zoomIndex ?? initialSettings.zoomIndex ?? 7;
     })()
   );
-  let isDirty = $state(false);
-  let savedLocally = $state(true);
+  // Older sessions didn't record this, so treat a restored project as unexported to be safe
+  let isDirty = $state(initialSettings.isDirty ?? stored.project !== null);
+  let saveStatus = $state<SaveStatus>('saved');
   let hoverPt = $state<Point | null>(null);
   let clipboardHasItem = $state(false);
 
@@ -237,28 +238,59 @@
       zoomIndex,
       savedFileName,
       hasSavedFile,
+      isDirty,
     };
   }
 
+  // Saving serializes the whole project, so changes are saved once things go quiet instead of
+  // on every brush movement. A failed save stays pending and is retried by the autosave.
+  const SAVE_DELAY_MS = 300;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let savePending = false;
+
   function saveNow() {
-    saveAllToStorage(project, getCurrentSettings());
-    savedLocally = true;
+    clearTimeout(saveTimer);
+    const ok = saveAllToStorage(project, getCurrentSettings());
+    savePending = !ok;
+    saveStatus = ok ? 'saved' : 'failed';
+  }
+
+  function scheduleSave() {
+    savePending = true;
+    if (saveStatus === 'saved') saveStatus = 'saving';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, SAVE_DELAY_MS);
+  }
+
+  function savePendingChanges() {
+    if (savePending) saveNow();
   }
 
   function markDirty() {
     isDirty = true;
-    saveNow();
+    scheduleSave();
   }
 
   function notifyGraphicChange() {
     project = new Project(project.name, project.graphics.map((g) => g.clone()), project.customPalettes);
     stateVersion++;
     markDirty();
-    saveNow();
     if (activeGraphic) {
       canvasRef?.recalculateOffsets();
       canvasRef?.redraw();
     }
+  }
+
+  /**
+   * Call before changing palettes. If the pixels are direct palette colors and will become slot
+   * indices under the new palette, converts them so they keep pointing at the same colors.
+   */
+  function keepColorsAcrossPalettes(g: Graphic, newPaletteId: string, newBpp: Bpp) {
+    const newSize = getBuiltinPalette(newPaletteId)?.colors.length;
+    if (!newSize || g.isScreen() || g.depth === 256 || project.isCharsetInUse(g)) return;
+    const isDirectNow = isDirectColorMode(g, project.paletteOf(g));
+    const usesSlotsNext = newSize === 256 || depthFromBpp(newBpp) < newSize;
+    if (isDirectNow && usesSlotsNext) g.directToSlots();
   }
 
   function handlePaletteSelect(paletteId: string) {
@@ -267,6 +299,7 @@
       if (project.graphics[activeGraphicIndex]) {
         pushHistorySnapshot();
       }
+      keepColorsAcrossPalettes(g, paletteId, g.bpp);
       g.palette = { kind: 'builtin', id: paletteId };
       const pal = project.paletteOf(g);
       if (pal) {
@@ -305,19 +338,26 @@
     pushHistorySnapshot();
 
     // 1. Set palette
+    const samePalette = g.palette.id === preset.paletteId;
+    if (!samePalette) {
+      keepColorsAcrossPalettes(g, preset.paletteId, g.isCharset() ? preset.charset.bpp : preset.sprite.bpp);
+    }
     g.palette = { kind: 'builtin', id: preset.paletteId };
     const pal = project.paletteOf(g);
     const palCount = pal?.colors.length ?? 16;
 
+    // On the same palette, changing bpp must not change the visible colors
+    const colorSafeSize = samePalette && !project.isCharsetInUse(g) ? palCount : undefined;
+
     // 2. Set graphic settings based on kind (sprite vs charset)
     if (g.isSprite()) {
-      g.setBpp(preset.sprite.bpp);
+      g.setBpp(preset.sprite.bpp, colorSafeSize);
       g.setPixelAspectRatio(preset.sprite.pixelAspectRatio);
       if (preset.sprite.width && preset.sprite.height) {
         g.resize(preset.sprite.width, preset.sprite.height);
       }
     } else if (g.isCharset()) {
-      g.setBpp(preset.charset.bpp);
+      g.setBpp(preset.charset.bpp, colorSafeSize);
       g.setPixelAspectRatio(preset.charset.pixelAspectRatio);
       g.resizeCharset(preset.charset.charWidth, preset.charset.charHeight);
     }
@@ -368,7 +408,7 @@
   });
 
   $effect(() => {
-    // Save settings instantly whenever any setting changes
+    // Save settings whenever any setting changes
     activeGraphicIndex;
     activeCharIndex;
     tool;
@@ -381,7 +421,7 @@
     zoomIndex;
     stateVersion;
 
-    saveNow();
+    untrack(scheduleSave);
   });
 
   function createProjectSnapshot(): ProjectSnapshot {
@@ -421,7 +461,6 @@
   }
 
   function triggerDownload(fileName: string) {
-    saveNow();
     const json = project.toJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -431,6 +470,7 @@
     a.click();
     URL.revokeObjectURL(url);
     isDirty = false;
+    saveNow();
   }
 
   function saveProject() {
@@ -465,13 +505,23 @@
   }
 
   function handleFileSelect(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = ''; // Let the same file be picked again
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const text = event.target?.result as string;
-        project = Project.fromJson(text);
+        const opened = Project.fromJson(text);
+        if (
+          isDirty &&
+          !confirm(`Open "${file.name}"? Changes to the current project that you haven't saved to a file will be lost.`)
+        ) {
+          return;
+        }
+        canvasRef?.cancelFloatingPaste();
+        project = opened;
         const fileNameWithoutExt = file.name.replace(/\.pxp$/i, '').replace(/\.json$/i, '').trim();
         savedFileName = fileNameWithoutExt || project.name || 'untitled';
         hasSavedFile = true;
@@ -482,10 +532,10 @@
         activeCharIndex = 0;
         history.clear();
         historyVersion++;
-        isDirty = false;
         notifyGraphicChange();
-        saveNow();
         canvasRef?.fitToWindow();
+        isDirty = false;
+        saveNow();
       } catch (err) {
         alert(`Failed to load project: ${err}`);
       }
@@ -584,20 +634,33 @@
   function exportPng() {
     if (!activeGraphic) return;
     const canvas = document.createElement('canvas');
-    const w = activeGraphic.sheetWidth();
-    const h = activeGraphic.sheetHeight();
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (activeGraphic.isScreen()) {
+      const { width, height, data } = renderScreenPixels(
+        activeGraphic,
+        project.findCharsetForScreen(activeGraphic),
+        activePalette
+      );
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.putImageData(new ImageData(data, width, height), 0, 0);
+    } else {
+      const w = activeGraphic.sheetWidth();
+      const h = activeGraphic.sheetHeight();
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const val = activeGraphic.get(x, y);
-        if (val === null || activeGraphic.transparentSlot === val) continue;
-        const col = slotColor(activeGraphic, activePalette, val);
-        ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-        ctx.fillRect(x, y, 1, 1);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const val = activeGraphic.get(x, y);
+          if (val === null || activeGraphic.transparentSlot === val) continue;
+          const col = slotColor(activeGraphic, activePalette, val);
+          ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+          ctx.fillRect(x, y, 1, 1);
+        }
       }
     }
 
@@ -730,7 +793,6 @@
     }
 
     notifyGraphicChange();
-    saveNow();
   }
 
   function handleClear() {
@@ -1135,17 +1197,22 @@
       saveNow();
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') savePendingChanges();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Initial save to make sure default state is persisted if fresh
     saveNow();
 
-    // Autosave happens each 5 seconds
-    const autoSaveInterval = setInterval(() => {
-      saveNow();
-    }, 5000);
+    // Saves long strokes while they are still going, and retries failed saves
+    const autoSaveInterval = setInterval(savePendingChanges, 5000);
 
     return () => {
       clearInterval(autoSaveInterval);
+      savePendingChanges();
+      clearTimeout(saveTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
@@ -1324,7 +1391,6 @@
           onColorChange={notifyGraphicChange}
           onStrokeEnd={() => {
             stateVersion++;
-            saveNow();
           }}
           onHoverChange={(pt) => (hoverPt = pt)}
           onClear={handleClear}
@@ -1400,7 +1466,7 @@
     {hoverPt}
     zoom={currentZoom}
     {isDirty}
-    {savedLocally}
+    {saveStatus}
     {activeCharIndex}
   />
 

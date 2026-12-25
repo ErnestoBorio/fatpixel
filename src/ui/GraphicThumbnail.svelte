@@ -68,6 +68,7 @@
       return;
     }
 
+    const bgValue = graphic.backgroundValue;
     const targetW = Math.round(w * aspect);
     const targetH = h;
     if (canvasElem.width !== targetW || canvasElem.height !== targetH) {
@@ -76,7 +77,7 @@
     }
     const ctx = canvasElem.getContext('2d');
     if (!ctx) return;
-    const bg = slotColor(graphic, palette, 0);
+    const bg = slotColor(graphic, palette, bgValue);
     ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
     ctx.fillRect(0, 0, targetW, targetH);
 
@@ -89,7 +90,7 @@
         for (let cy = 0; cy < h; cy++) {
           for (let cx = 0; cx < w; cx++) {
             const val = graphic.getCharPixel(c, cx, cy);
-            if (val !== null && val !== 0 && graphic.transparentSlot !== val) {
+            if (val !== null && val !== bgValue) {
               hasPx = true;
               break;
             }
@@ -108,7 +109,7 @@
         const val = graphic.isCharset()
           ? graphic.getCharPixel(displayChar, x, y)
           : graphic.get(x, y);
-        if (val === null || val === 0 || graphic.transparentSlot === val) continue;
+        if (val === null || val === bgValue) continue;
         const col = slotColor(graphic, palette, val);
         ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
         ctx.fillRect(x * aspect, y, aspect, 1);

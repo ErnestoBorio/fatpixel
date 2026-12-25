@@ -452,6 +452,11 @@ export class Graphic {
     return changed;
   }
 
+  /** Pixel value that counts as background: the transparent value if there is one, otherwise 0. */
+  get backgroundValue(): number {
+    return this.transparentSlot ?? 0;
+  }
+
   clonePixels(): Uint8Array {
     return new Uint8Array(this.pixels);
   }
@@ -469,7 +474,7 @@ export class Graphic {
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (x >= newWidth || y >= newHeight) {
-          if (this.pixels[y * this.width + x] !== 0) {
+          if (this.pixels[y * this.width + x] !== this.backgroundValue) {
             return true;
           }
         }
@@ -490,7 +495,7 @@ export class Graphic {
     if (newWidth <= 0 || newHeight <= 0 || (newWidth === this.width && newHeight === this.height)) {
       return;
     }
-    const newPixels = new Uint8Array(newWidth * newHeight);
+    const newPixels = new Uint8Array(newWidth * newHeight).fill(this.backgroundValue);
     const copyW = Math.min(this.width, newWidth);
     const copyH = Math.min(this.height, newHeight);
     for (let y = 0; y < copyH; y++) {
@@ -548,10 +553,11 @@ export class Graphic {
       this.clearScreen();
       return true;
     }
+    const bg = this.backgroundValue;
     let changed = false;
     for (let i = 0; i < this.pixels.length; i++) {
-      if (this.pixels[i] !== 0) {
-        this.pixels[i] = 0;
+      if (this.pixels[i] !== bg) {
+        this.pixels[i] = bg;
         changed = true;
       }
     }
@@ -659,15 +665,90 @@ export class Graphic {
 
   hasDrawnPixels(): boolean {
     for (let i = 0; i < this.pixels.length; i++) {
-      if (this.pixels[i] !== 0) return true;
+      if (this.pixels[i] !== this.backgroundValue) return true;
     }
     return false;
   }
 
-  setBpp(newBpp: Bpp): void {
+  /**
+   * Turns slot indices into the palette indices they point to, for when the depth covers the
+   * whole palette and slots stop being used. Slots are kept so `directToSlots` can restore them.
+   */
+  private slotsToDirect(paletteSize: number): void {
+    const colorOf = (slot: number) => (this.slots[slot] ?? slot) % paletteSize;
+    for (let i = 0; i < this.pixels.length; i++) {
+      this.pixels[i] = colorOf(this.pixels[i]);
+    }
+    if (this.transparentSlot !== null) {
+      this.transparentSlot = colorOf(this.transparentSlot);
+    }
+  }
+
+  /**
+   * Turns palette indices back into slot indices, reusing the existing slot order where possible.
+   * The background color always lands in slot 0. Colors that don't fit are folded into other slots.
+   */
+  directToSlots(newDepth: ColorDepth = this.depth): void {
+    const slots = Array.from({ length: newDepth }, (_, i) => this.slots[i] ?? i);
+
+    const bg = this.transparentSlot;
+    if (bg !== null) {
+      const bgAt = slots.indexOf(bg);
+      if (bgAt > 0) slots[bgAt] = slots[0];
+      slots[0] = bg;
+      this.transparentSlot = 0;
+    }
+
+    const used = new Set(this.pixels);
+    const slotOf = new Map<number, number>();
+    const taken = new Set<number>(bg !== null ? [0] : []);
+    slots.forEach((color, slot) => {
+      if (used.has(color) && !slotOf.has(color)) {
+        slotOf.set(color, slot);
+        taken.add(slot);
+      }
+    });
+    let free = 0;
+    for (const color of used) {
+      if (slotOf.has(color)) continue;
+      while (taken.has(free)) free++;
+      if (free < newDepth) {
+        slots[free] = color;
+        slotOf.set(color, free);
+        taken.add(free);
+      } else {
+        slotOf.set(color, newDepth === 2 ? 1 : color % newDepth);
+      }
+    }
+
+    for (let i = 0; i < this.pixels.length; i++) {
+      this.pixels[i] = slotOf.get(this.pixels[i])!;
+    }
+    this.slots = slots;
+  }
+
+  /**
+   * Changes the bit depth. Pass the size of the graphic's palette to keep the visible colors when
+   * the change switches between slots and direct palette colors (see `isDirectColorMode`).
+   * Without it, pixel values are kept as they are.
+   */
+  setBpp(newBpp: Bpp, paletteSize?: number): void {
     const newDepth = depthFromBpp(newBpp);
     if (this.depth === newDepth) return;
     const oldDepth = this.depth;
+
+    if (paletteSize !== undefined && !this.isScreen() && oldDepth !== 256 && newDepth !== 256) {
+      const wasDirect = oldDepth >= paletteSize;
+      const willBeDirect = newDepth >= paletteSize;
+      if (wasDirect && !willBeDirect) {
+        this.directToSlots(newDepth);
+        this.depth = newDepth;
+        return;
+      }
+      if (!wasDirect && willBeDirect) {
+        this.slotsToDirect(paletteSize);
+      }
+    }
     this.depth = newDepth;
 
     if (newDepth === 256) {
@@ -715,18 +796,19 @@ export class Graphic {
 
       if (newDepth < oldDepth) {
         if (newDepth === 2) {
-          // Down to 1bpp: any opaque slot becomes 1, slot 0 stays 0
+          // Down to 1bpp: background becomes 0, anything else becomes 1
+          const bg = this.backgroundValue;
           for (let i = 0; i < this.pixels.length; i++) {
-            if (this.pixels[i] > 0) {
-              this.pixels[i] = 1;
-            }
+            this.pixels[i] = this.pixels[i] === bg ? 0 : 1;
           }
+          if (this.transparentSlot !== null) this.transparentSlot = 0;
         } else {
           for (let i = 0; i < this.pixels.length; i++) {
             if (this.pixels[i] >= newDepth) {
               this.pixels[i] = this.pixels[i] % newDepth;
             }
           }
+          if (this.transparentSlot !== null) this.transparentSlot %= newDepth;
         }
       }
     }
@@ -957,7 +1039,7 @@ export class Graphic {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const val = this.pixels[y * w + x];
-        if (val !== 0) {
+        if (val !== this.backgroundValue) {
           const targetX = clockwise ? h - 1 - y : y;
           const targetY = clockwise ? x : w - 1 - x;
           if (targetX < 0 || targetX >= w || targetY < 0 || targetY >= h) {
@@ -1031,11 +1113,12 @@ export class Graphic {
     const w = this.sheetWidth();
     const h = this.sheetHeight();
     const temp = new Uint8Array(this.pixels);
-    this.pixels.fill(0);
+    const bg = this.backgroundValue;
+    this.pixels.fill(bg);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const val = temp[y * w + x];
-        if (val !== 0) {
+        if (val !== bg) {
           const targetX = clockwise ? h - 1 - y : y;
           const targetY = clockwise ? x : w - 1 - x;
           if (targetX >= 0 && targetX < w && targetY >= 0 && targetY < h) {

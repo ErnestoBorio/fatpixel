@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  export type SaveStatus = 'saved' | 'saving' | 'failed';
+</script>
+
 <script lang="ts">
   import type { Graphic } from '../model/graphic';
   import type { Palette } from '../model/palette';
@@ -11,7 +15,7 @@
     hoverPt = null,
     zoom = 16,
     isDirty = false,
-    savedLocally = true,
+    saveStatus = 'saved',
     activeCharIndex = 0,
   } = $props<{
     graphic?: Graphic | null;
@@ -20,7 +24,7 @@
     hoverPt?: { x: number; y: number } | null;
     zoom?: number;
     isDirty?: boolean;
-    savedLocally?: boolean;
+    saveStatus?: SaveStatus;
     activeCharIndex?: number;
   }>();
 
@@ -75,7 +79,13 @@
   </div>
 
   <div class="right-section">
-    {#if savedLocally}
+    {#if saveStatus === 'failed'}
+      <span
+        class="save-failed-badge"
+        role="alert"
+        title="Browser storage is full or blocked. Save the project to a .pxp file so you don't lose your work."
+      >⚠ Not saved in browser</span>
+    {:else if saveStatus === 'saved'}
       <span class="saved-badge" title="All edits are stored in your browser">✓ Saved in browser</span>
     {:else}
       <span class="saving-badge">Saving...</span>
@@ -134,6 +144,10 @@
   .saved-badge {
     color: #30d158;
     font-weight: 500;
+  }
+  .save-failed-badge {
+    color: #ff453a;
+    font-weight: 600;
   }
   .saving-badge {
     color: #0a84ff;

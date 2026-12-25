@@ -15,6 +15,8 @@ export interface EditorSettings {
   zoomIndex?: number;
   savedFileName?: string;
   hasSavedFile?: boolean;
+  /** Whether there are changes not yet saved to a .pxp file. */
+  isDirty?: boolean;
 }
 
 export const STORAGE_KEY_PROJECT = 'pixel_project';

@@ -398,7 +398,7 @@
                   <li><strong>Project (.pxp):</strong> Save complete projects (<kbd>{shortcuts.save}</kbd>) with all sprites, charsets, screens, custom palettes, and configurations.</li>
                   <li><strong>PNG Export:</strong> Export high-resolution PNG images with pixel scaling and optional transparent backgrounds.</li>
                   <li><strong>Binary Export (.bin):</strong> Export raw binary data for sprites, charsets, and screens for direct use in emulators, assembly, or retro hardware pipelines.</li>
-                  <li><strong>CSV Export & Import:</strong> Export or import pixel and screen cell data in CSV format with metadata header (<code># Fatpixel; &lt;kind&gt;; &lt;name&gt;; &lt;size&gt;; &lt;bpp&gt;; &lt;aspect&gt;; &lt;palette&gt;</code>). Sprites export as 2D pixel grids; Charsets export in sequential ROM order; Screens export character codes and cell color attributes. Importing automatically parses this header or falls back to smart auto-detection.</li>
+                  <li><strong>CSV Export & Import:</strong> Export or import pixel and screen cell data in CSV format with metadata header (<code># Fatpixel; &lt;kind&gt;; &lt;name&gt;; &lt;size&gt;; &lt;bpp&gt;; &lt;aspect&gt;; &lt;palette&gt;</code>, plus the slot colors when they aren't the defaults). Sprites export as 2D pixel grids; Charsets export in sequential ROM order; Screens export character codes and cell color attributes. Importing automatically parses this header or falls back to smart auto-detection.</li>
                 </ul>
               </div>
             </section>

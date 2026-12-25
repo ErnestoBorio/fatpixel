@@ -217,7 +217,10 @@
               onclick={() => {
                 if (isDisabled || activeGraphic.bpp === bppVal) return;
                 onBeforeChange?.();
-                activeGraphic.setBpp(bppVal as any);
+                activeGraphic.setBpp(
+                  bppVal as any,
+                  project.isCharsetInUse(activeGraphic) ? undefined : palCount
+                );
                 onGraphicChange?.();
               }}
             >

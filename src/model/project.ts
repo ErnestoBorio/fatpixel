@@ -64,6 +64,14 @@ export class Project {
     return this.graphics.find((g) => g.isCharset()) ?? null;
   }
 
+  /** True if any screen draws with this charset, so its pixel values must stay slot indices. */
+  isCharsetInUse(charset: Graphic): boolean {
+    return (
+      charset.isCharset() &&
+      this.graphics.some((g) => g.isScreen() && this.findCharsetForScreen(g) === charset)
+    );
+  }
+
   toJson(): string {
     const data: ProjectJson = {
       pixel_version: this.pixelVersion,

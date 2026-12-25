@@ -27,10 +27,14 @@ export interface FatpixelCsvHeader {
   slots?: number[];
 }
 
+function unescapeHeaderText(text: string): string {
+  return text.replace(/%(3B|0A|0D|25)/gi, (match) => decodeURIComponent(match));
+}
+
 /**
  * Parses the `# Fatpixel; ...` metadata header line if present.
  * Format:
- * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>[; charset: <charset_name>]
+ * # Fatpixel; <kind>; <name>; <size>; <bpp>; <aspect_ratio>; <palette_name>[; charset: <charset_name>][; slots: <n,n,...>]
  */
 export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
   const trimmed = line.trim();
@@ -45,7 +49,7 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
   const rawKind = parts[1].toLowerCase();
   const kind: 'charset' | 'sprite' | 'screen' =
     rawKind === 'screen' ? 'screen' : rawKind === 'charset' ? 'charset' : 'sprite';
-  const name = parts[2] || 'imported_graphic';
+  const name = unescapeHeaderText(parts[2]) || 'imported_graphic';
 
   const sizeParts = parts[3].toLowerCase().split('x');
   const width = parseInt(sizeParts[0], 10) || (kind === 'screen' ? 40 : 8);
@@ -71,7 +75,7 @@ export function parseFatpixelCsvHeader(line: string): FatpixelCsvHeader | null {
       const p = parts[i].trim();
       const pLower = p.toLowerCase();
       if (pLower.startsWith('charset:')) {
-        charsetId = p.substring(8).trim();
+        charsetId = unescapeHeaderText(p.substring(8).trim());
       } else if (pLower.startsWith('slots:')) {
         const parsedSlots = p
           .substring(6)

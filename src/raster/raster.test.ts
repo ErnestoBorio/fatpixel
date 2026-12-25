@@ -59,6 +59,47 @@ describe('Shapes', () => {
     expect(filled.length).toBe(9);
   });
 
+  it('draws ellipses of every size inside their box, symmetric, connected and touching all edges', () => {
+    for (let w = 1; w <= 40; w++) {
+      for (let h = 1; h <= 40; h++) {
+        const size = `${w}x${h}`;
+        const outline = ellipsePoints(10, 20, 10 + w - 1, 20 + h - 1, false).map((p) => ({ x: p.x - 10, y: p.y - 20 }));
+        const has = new Set(outline.map((p) => `${p.x},${p.y}`));
+        expect(has.size, size).toBe(outline.length);
+        expect(outline.every((p) => p.x >= 0 && p.y >= 0 && p.x < w && p.y < h), size).toBe(true);
+        expect(outline.every((p) => has.has(`${w - 1 - p.x},${p.y}`) && has.has(`${p.x},${h - 1 - p.y}`)), size).toBe(true);
+        expect(new Set(outline.map((p) => p.x)).size, size).toBe(w);
+        expect(new Set(outline.map((p) => p.y)).size, size).toBe(h);
+
+        const seen = new Set([`${outline[0].x},${outline[0].y}`]);
+        const queue = [outline[0]];
+        while (queue.length > 0) {
+          const { x, y } = queue.pop()!;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const key = `${x + dx},${y + dy}`;
+              if (has.has(key) && !seen.has(key)) {
+                seen.add(key);
+                queue.push({ x: x + dx, y: y + dy });
+              }
+            }
+          }
+        }
+        expect(seen.size, size).toBe(has.size);
+      }
+    }
+  });
+
+  it('fills an ellipse out to its outline, whichever corner it is dragged from', () => {
+    for (const [w, h] of [[2, 2], [4, 4], [7, 4], [16, 9]]) {
+      const keys = (pts: { x: number; y: number }[]) => new Set(pts.map((p) => `${p.x},${p.y}`));
+      const filled = keys(ellipsePoints(0, 0, w - 1, h - 1, true));
+      const outline = keys(ellipsePoints(0, 0, w - 1, h - 1, false));
+      expect([...outline].every((k) => filled.has(k))).toBe(true);
+      expect(keys(ellipsePoints(w - 1, h - 1, 0, 0, true))).toEqual(filled);
+    }
+  });
+
   it('ellipse generates points', () => {
     const pts = ellipsePoints(0, 0, 4, 4, true);
     expect(pts.length).toBeGreaterThan(0);
