@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushSync } from 'svelte';
 import App from '../App.svelte';
 import Canvas from './Canvas.svelte';
@@ -11,6 +11,10 @@ import { setPlatformOverride } from '../platform';
 import { copyFromGraphic, convertClipboardPixels } from '../model/clipboard';
 
 describe('App Graphic actions and mode switching', () => {
+  // These tests press Mac shortcuts, so don't depend on the machine they run on
+  beforeEach(() => setPlatformOverride(true));
+  afterEach(() => setPlatformOverride(null));
+
   it('toggles mode, updates buttons, status bar, and slot states', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);

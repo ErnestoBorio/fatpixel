@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { isMac, getShortcuts, setPlatformOverride } from './platform';
 
 describe('platform detection and shortcuts', () => {
@@ -8,11 +8,20 @@ describe('platform detection and shortcuts', () => {
 
   afterEach(() => {
     setPlatformOverride(null);
+    vi.unstubAllGlobals();
   });
 
-  it('detects macOS on current test environment (Darwin)', () => {
-    // Current machine is Mac Darwin
-    expect(isMac()).toBe(true);
+  it('detects macOS and iOS, and nothing else, whatever machine the tests run on', () => {
+    for (const [platform, expected] of [
+      ['MacIntel', true],
+      ['iPhone', true],
+      ['iPad', true],
+      ['Win32', false],
+      ['Linux x86_64', false],
+    ] as const) {
+      vi.stubGlobal('navigator', { platform });
+      expect(isMac(), platform).toBe(expected);
+    }
   });
 
   it('generates macOS shortcuts with Command (⌘) and Option (⌥)', () => {
