@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushSync } from 'svelte';
+import { mount as svelteMount, unmount, flushSync } from 'svelte';
 import App from '../App.svelte';
 import Canvas from './Canvas.svelte';
 import GraphicsPanel from './GraphicsPanel.svelte';
@@ -10,10 +10,24 @@ import { defaultPalette } from '../model/palette';
 import { setPlatformOverride } from '../platform';
 import { copyFromGraphic, convertClipboardPixels } from '../model/clipboard';
 
+// Remembers what each test mounts so it can be removed afterwards. Otherwise old apps keep
+// answering key presses and saving their projects into the next test's storage.
+const mounted: Record<string, any>[] = [];
+const mount: typeof svelteMount = (component, options) => {
+  const instance = svelteMount(component, options);
+  mounted.push(instance);
+  return instance;
+};
+
 describe('App Graphic actions and mode switching', () => {
   // These tests press Mac shortcuts, so don't depend on the machine they run on
   beforeEach(() => setPlatformOverride(true));
-  afterEach(() => setPlatformOverride(null));
+  afterEach(() => {
+    for (const instance of mounted.splice(0)) unmount(instance);
+    document.body.innerHTML = '';
+    globalThis.localStorage?.clear();
+    setPlatformOverride(null);
+  });
 
   it('toggles mode, updates buttons, status bar, and slot states', async () => {
     const target = document.createElement('div');
