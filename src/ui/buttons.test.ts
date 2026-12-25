@@ -3105,6 +3105,94 @@ describe('App Graphic actions and mode switching', () => {
 
     target.remove();
   });
+
+  it('centers all sprite previews (1x, 2x, 3x) on the center of the visible sprite region in the main canvas', () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+
+    // 160x200 1:1 sprite
+    const sprite = Graphic.newSprite('BigSprite', 160, 200, 16, 'hires');
+    const project = new Project('Test', [sprite]);
+
+    const origInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 1400, configurable: true });
+
+    const canvasComp = mount(Canvas, {
+      target,
+      props: {
+        project,
+        graphic: sprite,
+        palette: defaultPalette(),
+        tool: 'pan',
+        brushShape: 'square',
+        brushSize: 1,
+        fillMode: false,
+        zoomIndex: 5, // 8x zoom -> imgW = 1280, imgH = 1600
+      },
+    });
+    flushSync();
+
+    const container = target.querySelector<HTMLDivElement>('.canvas-container')!;
+    const mainCanvas = target.querySelector<HTMLCanvasElement>('canvas.pixel-canvas')!;
+    Object.defineProperty(container, 'clientWidth', { value: 1049, configurable: true }); // visible canvas width = 1049 - 249 = 800
+    Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
+    vi.spyOn(mainCanvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 1049,
+      bottom: 600,
+      width: 1049,
+      height: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    // Zoom in so the 160x200 sprite overflows the 800x600 visible area (e.g. zoomIndex 0 -> 5 = 8x, 1280x1600)
+    for (let i = 0; i < 5; i++) {
+      (canvasComp as any).zoomIn();
+    }
+    flushSync();
+
+    const previewCanvases = Array.from(
+      target.querySelectorAll<HTMLCanvasElement>('.preview-viewport canvas')
+    );
+    expect(previewCanvases.length).toBe(3);
+
+    // Pan main canvas right by +160px and down by +80px at 8x zoom -> visible center shifts left by 20 sprite px, up by 10 sprite px
+    mainCanvas.dispatchEvent(new MouseEvent('mousedown', { button: 0, clientX: 400, clientY: 300, bubbles: true }));
+    mainCanvas.dispatchEvent(new MouseEvent('mousemove', { clientX: 560, clientY: 380, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    flushSync();
+
+    // Parse translate(tx, ty) for each preview
+    const parseTranslate = (el: HTMLElement) => {
+      const m = el.style.transform.match(/translate\((-?\d+)px,\s*(-?\d+)px\)/);
+      return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+    };
+
+    const t1 = parseTranslate(previewCanvases[0]);
+    const t2 = parseTranslate(previewCanvases[1]);
+    const t3 = parseTranslate(previewCanvases[2]);
+
+    // Visible center shifted left/up -> preview canvas shifts right (+x) and down (+y), scaled 1x, 2x, 3x
+    expect(t1.x).toBeGreaterThan(0);
+    expect(t1.y).toBeGreaterThan(0);
+    expect(Math.abs(t2.x - t1.x * 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(t2.y - t1.y * 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(t3.x - t1.x * 3)).toBeLessThanOrEqual(2);
+    expect(Math.abs(t3.y - t1.y * 3)).toBeLessThanOrEqual(2);
+
+    // Fit to window so entire sprite fits -> previews re-center to (0, 0)
+    (canvasComp as any).fitToWindow();
+    flushSync();
+    expect(previewCanvases[0].style.transform).toBe('translate(0px, 0px)');
+    expect(previewCanvases[1].style.transform).toBe('translate(0px, 0px)');
+    expect(previewCanvases[2].style.transform).toBe('translate(0px, 0px)');
+
+    Object.defineProperty(window, 'innerWidth', { value: origInnerWidth, configurable: true });
+    target.remove();
+  });
 });
 
 

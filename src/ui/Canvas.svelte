@@ -1471,6 +1471,51 @@
         }
       }
     }
+
+    // Center all previews on the center of the visible region of the sprite in the main canvas
+    let shiftX = 0;
+    let shiftY = 0;
+    if (containerElem && containerElem.clientWidth > 0 && containerElem.clientHeight > 0) {
+      const zoom = ZOOM_LEVELS[zoomIndex];
+      const pxW = zoom * aspect;
+      const pxH = zoom;
+      const imgW = w * pxW;
+      const imgH = h * pxH;
+
+      const viewLeft = 0;
+      const viewRight =
+        showFloatingPanel && containerElem.clientWidth > 300
+          ? containerElem.clientWidth - 249
+          : containerElem.clientWidth;
+      const viewTop = 0;
+      const viewBottom = containerElem.clientHeight;
+
+      const visLeft = Math.max(offsetX, viewLeft);
+      const visRight = Math.min(offsetX + imgW, viewRight);
+      const visTop = Math.max(offsetY, viewTop);
+      const visBottom = Math.min(offsetY + imgH, viewBottom);
+
+      const screenCenterX =
+        visLeft < visRight ? (visLeft + visRight) / 2 : (viewLeft + viewRight) / 2;
+      const screenCenterY =
+        visTop < visBottom ? (visTop + visBottom) / 2 : (viewTop + viewBottom) / 2;
+
+      const visibleCenterSpriteX = Math.max(0, Math.min(w, (screenCenterX - offsetX) / pxW));
+      const visibleCenterSpriteY = Math.max(0, Math.min(h, (screenCenterY - offsetY) / pxH));
+
+      shiftX = w / 2 - visibleCenterSpriteX;
+      shiftY = h / 2 - visibleCenterSpriteY;
+    }
+
+    if (preview1xCanvasElem) {
+      preview1xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect)}px, ${Math.round(shiftY)}px)`;
+    }
+    if (preview2xCanvasElem) {
+      preview2xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect * 2)}px, ${Math.round(shiftY * 2)}px)`;
+    }
+    if (preview3xCanvasElem) {
+      preview3xCanvasElem.style.transform = `translate(${Math.round(shiftX * aspect * 3)}px, ${Math.round(shiftY * 3)}px)`;
+    }
   }
 
   function applyStrokePoints(points: Point[], value: number) {
