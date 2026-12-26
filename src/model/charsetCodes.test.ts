@@ -4,10 +4,25 @@ import { getCharsetCodeInfo } from './charsetCodes';
 describe('charsetCodes mapping (ASCII only)', () => {
   it('maps Char 0 (ASCII NUL) with decimal and hex', () => {
     const info = getCharsetCodeInfo(0);
-    expect(info.ascii).toBe('0 ($00)');
+    expect(info.ascii).toBe('0 ($00) NUL');
     expect(info.asciiDec).toBe(0);
     expect(info.asciiHex).toBe('$00');
     expect(info.asciiChar).toBeNull();
+  });
+
+  it('shows the name of control characters (0..31 and 127)', () => {
+    for (const [code, expected] of [
+      [6, '6 ($06) ACK'],
+      [7, '7 ($07) BEL'],
+      [10, '10 ($0A) LF'],
+      [13, '13 ($0D) CR'],
+      [27, '27 ($1B) ESC'],
+      [31, '31 ($1F) US'],
+      [127, '127 ($7F) DEL'],
+    ] as const) {
+      expect(getCharsetCodeInfo(code).ascii).toBe(expected);
+      expect(getCharsetCodeInfo(code).asciiChar).toBeNull();
+    }
   });
 
   it('maps printable ASCII Space (32) with character representation', () => {
@@ -125,7 +140,7 @@ describe('charsetCodes mapping (ASCII only)', () => {
   it('clamps and normalizes invalid or out-of-range character indices', () => {
     const neg = getCharsetCodeInfo(-10);
     expect(neg.asciiDec).toBe(0);
-    expect(neg.ascii).toBe('0 ($00)');
+    expect(neg.ascii).toBe('0 ($00) NUL');
 
     const overflow = getCharsetCodeInfo(300);
     expect(overflow.asciiDec).toBe(255);
