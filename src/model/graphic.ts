@@ -74,6 +74,9 @@ export type GraphicKind =
       charsetId?: string;
     };
 
+/** Any of the arrays that hold the contents of a graphic. */
+export type PixelBuffer = Uint8Array | Uint16Array;
+
 export interface TracingImage {
   dataUrl: string;
   x: number;
@@ -259,7 +262,7 @@ export class Graphic {
 
   /** A copy with all visible layers merged into a single one. */
   flattened(): Graphic {
-    const copy = this.clone();
+    const copy = this.clone((buffer) => buffer);
     copy.layers = [
       { name: DEFAULT_LAYER_NAME, visible: true, pixels: new Uint8Array(this.mergedPixels()) },
     ];
@@ -1287,7 +1290,11 @@ export class Graphic {
     return true;
   }
 
-  clone(): Graphic {
+  /**
+   * Copies the graphic. `copyBuffer` decides what the copy gets for each of the arrays holding its
+   * contents, which are always gone through in the same order. By default they are copied too.
+   */
+  clone(copyBuffer: (buffer: PixelBuffer) => PixelBuffer = (buffer) => buffer.slice()): Graphic {
     let copy: Graphic;
     if (this.kind.kind === 'screen') {
       copy = new Graphic(
@@ -1301,8 +1308,8 @@ export class Graphic {
         [...this.slots],
         this.transparentSlot,
         new Uint8Array(0),
-        this.screenChars ? new Uint16Array(this.screenChars) : undefined,
-        this.screenColors ? new Uint8Array(this.screenColors) : undefined
+        this.screenChars && (copyBuffer(this.screenChars) as Uint16Array),
+        this.screenColors && (copyBuffer(this.screenColors) as Uint8Array)
       );
     } else {
       copy = new Graphic(
@@ -1317,7 +1324,7 @@ export class Graphic {
         this.transparentSlot,
         new Uint8Array(0)
       );
-      copy.layers = this.layers.map((layer) => ({ ...layer, pixels: new Uint8Array(layer.pixels) }));
+      copy.layers = this.layers.map((layer) => ({ ...layer, pixels: copyBuffer(layer.pixels) as Uint8Array }));
       copy.activeLayerIndex = this.activeLayerIndex;
     }
     copy.zoomIndex = this.zoomIndex;

@@ -205,16 +205,15 @@ describe('History Stack', () => {
   it('undoes and redoes states', () => {
     const h = new History();
     const g = Graphic.newSprite('s', 2, 2);
-    h.pushSnapshot(g.clonePixels());
+    const state = () => ({ graphics: [g], activeGraphicIndex: 0 });
+    h.pushSnapshot(state());
     g.set(0, 0, 1);
 
-    const undone = h.undo(g.clonePixels());
-    expect(undone).not.toBeNull();
-    expect(undone![0]).toBe(0);
+    const undone = h.undo(state());
+    expect(undone!.graphics[0].get(0, 0)).toBe(0);
 
     const redone = h.redo(undone!);
-    expect(redone).not.toBeNull();
-    expect(redone![0]).toBe(1);
+    expect(redone!.graphics[0].get(0, 0)).toBe(1);
   });
 });
 
@@ -367,8 +366,7 @@ describe('LocalStorage Persistence', () => {
 
 describe('ProjectSnapshot History & Undoable Operations', () => {
   it('undoes and redoes graphic deletion', async () => {
-    const { History, cloneProjectSnapshot } = await import('./history');
-    const history = new History(50, cloneProjectSnapshot);
+    const history = new History();
 
     const g1 = Graphic.newSprite('Spr 1', 24, 21);
     const g2 = Graphic.newSprite('Spr 2', 24, 21);
@@ -403,8 +401,7 @@ describe('ProjectSnapshot History & Undoable Operations', () => {
   });
 
   it('undoes and redoes graphic mode and resize changes', async () => {
-    const { History, cloneProjectSnapshot } = await import('./history');
-    const history = new History(50, cloneProjectSnapshot);
+    const history = new History();
 
     const g = Graphic.newSprite('Player', 24, 21, 2, 'hires');
     g.set(5, 5, 1);

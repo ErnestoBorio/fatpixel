@@ -15,7 +15,7 @@ Use the app online: [https://ernestoborio.github.io/fatpixel/](https://ernestobo
 - **Drawing Tools**: Pencil, Line, Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate, and Mirror.
 - **Sprite layers**: Reorder, hide, rename, and copy merged. Exports merge the visible layers.
 - **Project Files & Export**: Git-friendly format `.pxp` JSON based, PNG export, and CSV binary tables.
-- **Undo / Redo**: Multi-level snapshot history.
+- **Undo / Redo**: Multi-level history that stores only what changed, limited by memory (50 MB) instead of a number of steps.
 
 ## Getting Started
 

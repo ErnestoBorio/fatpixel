@@ -3,7 +3,7 @@
   import { Project } from './model/project';
   import { Graphic, depthFromBpp, type Bpp } from './model/graphic';
   import { isDirectColorMode, renderScreenPixels, slotColor } from './model/render';
-  import { History, type ProjectSnapshot, cloneProjectSnapshot } from './model/history';
+  import { History, type ProjectSnapshot } from './model/history';
   import type { ToolType } from './tools';
   import { ZOOM_LEVELS, type BrushShape, type Point } from './raster';
   import Canvas from './ui/Canvas.svelte';
@@ -71,7 +71,7 @@
   let activeCharIndex = $state(
     Math.min(Math.max(0, initialSettings.activeCharIndex ?? 0), 255)
   );
-  let history = $state(new History<ProjectSnapshot>(100, cloneProjectSnapshot));
+  const history = new History();
   let historyVersion = $state(0);
   let stateVersion = $state(0);
 
@@ -285,7 +285,10 @@
   }
 
   function notifyGraphicChange() {
-    project = new Project(project.name, project.graphics.map((g) => g.clone()), project.customPalettes);
+    // New objects make everything that shows them refresh. The old ones are discarded, so the
+    // pixels don't need copying.
+    const graphics = project.graphics.map((g) => g.clone((buffer) => buffer));
+    project = new Project(project.name, graphics, project.customPalettes);
     stateVersion++;
     markDirty();
     if (activeGraphic) {
@@ -475,15 +478,13 @@
     untrack(scheduleSave);
   });
 
-  function createProjectSnapshot(): ProjectSnapshot {
-    return {
-      graphics: project.graphics.map((g) => g.clone()),
-      activeGraphicIndex,
-    };
+  /** The live project, not a copy: the history copies what it needs. */
+  function currentState(): ProjectSnapshot {
+    return { graphics: project.graphics, activeGraphicIndex };
   }
 
   function pushHistorySnapshot() {
-    history.pushSnapshot(createProjectSnapshot());
+    history.pushSnapshot(currentState());
     historyVersion++;
   }
 
@@ -500,13 +501,13 @@
 
   function handleUndo() {
     canvasRef?.commitFloatingPaste();
-    const prev = history.undo(createProjectSnapshot());
+    const prev = history.undo(currentState());
     if (prev) restoreSnapshot(prev);
   }
 
   function handleRedo() {
     canvasRef?.commitFloatingPaste();
-    const next = history.redo(createProjectSnapshot());
+    const next = history.redo(currentState());
     if (next) restoreSnapshot(next);
   }
 
@@ -846,13 +847,11 @@
   }
 
   /** Runs a change to the active sprite's layers as one undo step. */
-  function changeLayers(change: (g: Graphic) => boolean) {
+  function changeLayers(change: (g: Graphic) => void) {
     if (!activeGraphic?.isSprite()) return;
     canvasRef?.commitFloatingPaste();
-    const before = createProjectSnapshot();
-    if (!change(activeGraphic)) return;
-    history.pushSnapshot(before);
-    historyVersion++;
+    pushHistorySnapshot();
+    change(activeGraphic);
     notifyGraphicChange();
   }
 
@@ -872,29 +871,26 @@
   }
 
   function deleteLayer(idx: number) {
+    if (!hasLayers) return;
     changeLayers((g) => g.deleteLayer(idx));
   }
 
   function reorderLayers(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx) return;
     changeLayers((g) => g.moveLayer(fromIdx, toIdx));
   }
 
   function toggleLayerVisibility(idx: number) {
     changeLayers((g) => {
-      const layer = g.layers[idx];
-      if (!layer) return false;
-      layer.visible = !layer.visible;
-      return true;
+      g.layers[idx].visible = !g.layers[idx].visible;
     });
   }
 
   function renameLayer(idx: number, name: string) {
+    const newName = name.trim();
+    if (!newName || newName === activeGraphic?.layers[idx]?.name) return;
     changeLayers((g) => {
-      const layer = g.layers[idx];
-      const newName = name.trim();
-      if (!layer || !newName || newName === layer.name) return false;
-      layer.name = newName;
-      return true;
+      g.layers[idx].name = newName;
     });
   }
 
