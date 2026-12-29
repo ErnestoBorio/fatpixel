@@ -38,6 +38,7 @@ export interface PlatformShortcuts {
   undo: string;
   redo: string;
   copy: string;
+  copyMerged: string;
   paste: string;
   clear: string;
   invert: string;
@@ -62,6 +63,7 @@ export function getShortcuts(mac = isMac()): PlatformShortcuts {
       undo: '⌘Z',
       redo: '⇧⌘Z',
       copy: '⌘C',
+      copyMerged: '⇧⌘C',
       paste: '⌘V',
       clear: 'Delete / Backspace',
       invert: '⌘I',
@@ -81,6 +83,7 @@ export function getShortcuts(mac = isMac()): PlatformShortcuts {
       undo: 'Ctrl+Z',
       redo: 'Ctrl+Y',
       copy: 'Ctrl+C',
+      copyMerged: 'Ctrl+Shift+C',
       paste: 'Ctrl+V',
       clear: 'Delete / Backspace',
       invert: 'Ctrl+I',

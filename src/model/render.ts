@@ -70,11 +70,12 @@ export function renderToImageData(
 ): ImageData {
   const imgData = new ImageData(graphic.width, graphic.height);
   const data = imgData.data;
+  const pixels = graphic.mergedPixels();
 
   for (let y = 0; y < graphic.height; y++) {
     for (let x = 0; x < graphic.width; x++) {
       const idx = y * graphic.width + x;
-      const slotVal = graphic.pixels[idx];
+      const slotVal = pixels[idx];
       const isTransparent = graphic.transparentSlot === slotVal;
 
       let rgb: Rgb;

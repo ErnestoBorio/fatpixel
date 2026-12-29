@@ -62,7 +62,7 @@
         ? `Char #${activeCharIndex} · Pixel (${x}, ${y}) · color #${v}`
         : `Char #${activeCharIndex} · Pixel (${x}, ${y}) · slot ${v}`;
     }
-    const v = graphic.get(x, y) ?? 0;
+    const v = graphic.getMerged(x, y) ?? 0;
     return isDirect
       ? `Pixel (${x}, ${y}) · color #${v}`
       : `Pixel (${x}, ${y}) · slot ${v}`;

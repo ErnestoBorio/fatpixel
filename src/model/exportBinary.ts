@@ -113,7 +113,7 @@ export function exportCharsetBinary(graphic: Graphic): Uint8Array {
 }
 
 /**
- * Exports a Sprite as packed binary: row by row, packed MSB-first by BPP.
+ * Exports a Sprite as packed binary, visible layers merged: row by row, packed MSB-first by BPP.
  */
 export function exportSpriteBinary(graphic: Graphic): Uint8Array {
   const w = graphic.width;
@@ -128,13 +128,13 @@ export function exportSpriteBinary(graphic: Graphic): Uint8Array {
   for (let y = 0; y < h; y++) {
     if (pixelsPerByte === 1) {
       for (let x = 0; x < w; x++) {
-        out[byteIdx++] = (graphic.get(x, y) ?? 0) & mask;
+        out[byteIdx++] = (graphic.getMerged(x, y) ?? 0) & mask;
       }
     } else {
       let currentByte = 0;
       let bitsFilled = 0;
       for (let x = 0; x < w; x++) {
-        const pixelVal = (graphic.get(x, y) ?? 0) & mask;
+        const pixelVal = (graphic.getMerged(x, y) ?? 0) & mask;
         const shift = 8 - bitsFilled - bpp;
         currentByte |= pixelVal << shift;
         bitsFilled += bpp;

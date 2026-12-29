@@ -24,12 +24,14 @@
     onUndo,
     onRedo,
     onCopy,
+    onCopyMerged,
     onPaste,
     onDeselect,
     canDeselect = false,
     isCharset = false,
     isScreen = false,
     isSprite = false,
+    hasLayers = false,
     hasTracingImage = false,
     onImportTracingImage,
     onClearTracingImage,
@@ -65,6 +67,8 @@
     isCharset?: boolean;
     isScreen?: boolean;
     isSprite?: boolean;
+    /** The active sprite has more than one layer, so edits only change part of it. */
+    hasLayers?: boolean;
     hasTracingImage?: boolean;
     onImportTracingImage?: () => void;
     onClearTracingImage?: () => void;
@@ -88,6 +92,7 @@
     onUndo?: () => void;
     onRedo?: () => void;
     onCopy?: () => void;
+    onCopyMerged?: () => void;
     onPaste?: () => void;
     onDeselect?: () => void;
     onClear?: () => void;
@@ -219,6 +224,16 @@
         </button>
         <button
           class="dropdown-item"
+          disabled={!isSprite}
+          title={isSprite
+            ? 'Copy the selection, or the whole sprite, from all visible layers'
+            : 'Only sprites have layers'}
+          onclick={() => { onCopyMerged?.(); closeMenu(); }}
+        >
+          <span>Copy Merged</span> <span class="shortcut">{shortcuts.copyMerged}</span>
+        </button>
+        <button
+          class="dropdown-item"
           disabled={!canPaste}
           onclick={() => { onPaste?.(); closeMenu(); }}
         >
@@ -236,7 +251,7 @@
           class="dropdown-item"
           onclick={() => { onClear?.(); closeMenu(); }}
         >
-          <span>Clear Graphic</span>
+          <span>{hasLayers ? 'Clear Layer' : 'Clear Graphic'}</span>
           {#if isCharset}
             <span class="shortcut">{shortcuts.clear}</span>
           {/if}
@@ -246,7 +261,7 @@
           disabled={!canInvert}
           onclick={() => { onInvert?.(); closeMenu(); }}
         >
-          <span>Invert Graphic</span> <span class="shortcut">{shortcuts.invert}</span>
+          <span>{hasLayers ? 'Invert Layer' : 'Invert Graphic'}</span> <span class="shortcut">{shortcuts.invert}</span>
         </button>
         <div class="dropdown-divider"></div>
         <button class="dropdown-item" onclick={() => { onShift?.(-1, 0); closeMenu(); }}>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Graphic } from '../model/graphic';
+  import type { Graphic, Layer } from '../model/graphic';
   import type { Palette } from '../model/palette';
   import type { Project } from '../model/project';
   import { slotColor } from '../model/render';
@@ -8,11 +8,14 @@
     graphic,
     palette,
     project,
+    layer,
     revision = 0,
   } = $props<{
     graphic: Graphic;
     palette: Palette;
     project: Project;
+    /** Shows only this layer instead of the whole sprite. */
+    layer?: Layer;
     revision?: number;
   }>();
 
@@ -104,11 +107,12 @@
       }
     }
 
+    const pixels = layer ? layer.pixels : graphic.mergedPixels();
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const val = graphic.isCharset()
           ? graphic.getCharPixel(displayChar, x, y)
-          : graphic.get(x, y);
+          : pixels[y * w + x];
         if (val === null || val === bgValue) continue;
         const col = slotColor(graphic, palette, val);
         ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
@@ -130,7 +134,7 @@
       graphic.palette?.id;
       graphic.width;
       graphic.height;
-      graphic.pixels;
+      layer?.pixels;
       graphic.screenChars;
       graphic.screenColors;
     }

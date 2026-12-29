@@ -1,4 +1,4 @@
-import { DEFAULT_PALETTE_ID, type PaletteRef } from './palette';
+import { DEFAULT_PALETTE_ID, type Palette, type PaletteRef } from './palette';
 
 export type ColorDepth = 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256;
 
@@ -85,6 +85,21 @@ export interface TracingImage {
   naturalHeight: number;
 }
 
+/** One sheet of a sprite's pixels. Background pixels are see-through. */
+export interface Layer {
+  name: string;
+  visible: boolean;
+  pixels: Uint8Array;
+}
+
+export const DEFAULT_LAYER_NAME = 'Main';
+
+export interface LayerJson {
+  name: string;
+  visible: boolean;
+  pixels: string;
+}
+
 export interface GraphicJson {
   name: string;
   kind: 'sprite' | 'charset' | 'screen';
@@ -109,6 +124,20 @@ export interface GraphicJson {
   screen_colors?: number[];
   zoom_index?: number;
   tracing_image?: TracingImage;
+  /** Top layer first. Only written when a sprite has more than its default layer. */
+  layers?: LayerJson[];
+  active_layer?: number;
+}
+
+function pixelsToHex(pixels: Uint8Array, digits: 1 | 2): string {
+  return Array.from(pixels, (p) => p.toString(16).padStart(digits, '0')).join('');
+}
+
+function readHexPixels(hex: string, twoDigits: boolean, target: Uint8Array): void {
+  const step = twoDigits && hex.length === target.length * 2 ? 2 : 1;
+  for (let i = 0; i < target.length && i * step < hex.length; i++) {
+    target[i] = parseInt(hex.slice(i * step, (i + 1) * step), 16) || 0;
+  }
 }
 
 export class Graphic {
@@ -121,7 +150,9 @@ export class Graphic {
   palette: PaletteRef;
   slots: number[];
   transparentSlot: number | null;
-  pixels: Uint8Array;
+  /** Top layer first. Never empty. Charsets and screens always have exactly one. */
+  layers: Layer[];
+  activeLayerIndex = 0;
   screenChars?: Uint16Array;
   screenColors?: Uint8Array;
   zoomIndex?: number;
@@ -152,7 +183,7 @@ export class Graphic {
     this.transparentSlot = transparentSlot;
 
     if (kind.kind === 'screen') {
-      this.pixels = pixels ?? new Uint8Array(0);
+      this.layers = [{ name: DEFAULT_LAYER_NAME, visible: true, pixels: pixels ?? new Uint8Array(0) }];
       const totalCells = kind.columns * kind.rows;
       if (screenChars) {
         this.screenChars = screenChars;
@@ -177,7 +208,145 @@ export class Graphic {
           ? kind.columns * width * Math.ceil(kind.charCount / kind.columns) * height
           : width * height;
 
-      this.pixels = pixels ?? new Uint8Array(totalPixels);
+      this.layers = [
+        { name: DEFAULT_LAYER_NAME, visible: true, pixels: pixels ?? new Uint8Array(totalPixels) },
+      ];
+    }
+  }
+
+  get activeLayer(): Layer {
+    return this.layers[this.activeLayerIndex] ?? this.layers[0];
+  }
+
+  /** Pixels of the active layer, which is the one that drawing and editing change. */
+  get pixels(): Uint8Array {
+    return this.activeLayer.pixels;
+  }
+
+  set pixels(pixels: Uint8Array) {
+    this.activeLayer.pixels = pixels;
+  }
+
+  /**
+   * All visible layers combined into one image, higher layers covering lower ones.
+   * Pass `activePixels` to preview the result of replacing the active layer's pixels.
+   */
+  mergedPixels(activePixels: Uint8Array = this.pixels): Uint8Array {
+    const active = this.activeLayer;
+    const visible = this.layers
+      .filter((layer) => layer.visible)
+      .map((layer) => (layer === active ? activePixels : layer.pixels));
+    if (visible.length === 1) return visible[0];
+
+    const bg = this.backgroundValue;
+    const merged = new Uint8Array(active.pixels.length).fill(bg);
+    for (const pixels of visible.reverse()) {
+      for (let i = 0; i < merged.length; i++) {
+        if (pixels[i] !== bg) merged[i] = pixels[i];
+      }
+    }
+    return merged;
+  }
+
+  /** The pixel value seen at a position, taking all visible layers into account. */
+  getMerged(x: number, y: number): number | null {
+    if (!this.inBounds(x, y)) return null;
+    const idx = y * this.sheetWidth() + x;
+    const bg = this.backgroundValue;
+    const top = this.layers.find((layer) => layer.visible && layer.pixels[idx] !== bg);
+    return top ? top.pixels[idx] : bg;
+  }
+
+  /** A copy with all visible layers merged into a single one. */
+  flattened(): Graphic {
+    const copy = this.clone();
+    copy.layers = [
+      { name: DEFAULT_LAYER_NAME, visible: true, pixels: new Uint8Array(this.mergedPixels()) },
+    ];
+    copy.activeLayerIndex = 0;
+    return copy;
+  }
+
+  private uniqueLayerName(): string {
+    const names = new Set(this.layers.map((layer) => layer.name));
+    let n = this.layers.length + 1;
+    while (names.has(`Layer ${n}`)) n++;
+    return `Layer ${n}`;
+  }
+
+  /**
+   * Fully opaque images can use the background value as a real color. Before stacking layers,
+   * moves those pixels to another palette entry with the same color, so they stay opaque.
+   */
+  private freeBackgroundValue(palette?: Palette): void {
+    if (this.transparentSlot !== null || this.depth !== 256 || !palette) return;
+    const bg = this.backgroundValue;
+    const color = palette.colors[bg];
+    const twin = palette.colors.findIndex(
+      (c, i) => i !== bg && c.r === color.r && c.g === color.g && c.b === color.b
+    );
+    if (twin < 0) return;
+    this.mapAllPixels((v) => (v === bg ? twin : v));
+    this.transparentSlot = bg;
+  }
+
+  /** Adds an empty layer above the active one and makes it active. */
+  addLayer(palette?: Palette): boolean {
+    if (!this.isSprite()) return false;
+    this.freeBackgroundValue(palette);
+    const pixels = new Uint8Array(this.width * this.height).fill(this.backgroundValue);
+    this.layers.splice(this.activeLayerIndex, 0, {
+      name: this.uniqueLayerName(),
+      visible: true,
+      pixels,
+    });
+    return true;
+  }
+
+  /** Copies a layer to just above itself and makes the copy active. */
+  duplicateLayer(index: number, palette?: Palette): boolean {
+    const source = this.layers[index];
+    if (!this.isSprite() || !source) return false;
+    this.freeBackgroundValue(palette);
+    this.layers.splice(index, 0, {
+      ...source,
+      name: `${source.name} copy`,
+      pixels: new Uint8Array(source.pixels),
+    });
+    this.activeLayerIndex = index;
+    return true;
+  }
+
+  /** Deletes a layer. A sprite always keeps at least one. */
+  deleteLayer(index: number): boolean {
+    if (this.layers.length <= 1 || !this.layers[index]) return false;
+    this.layers.splice(index, 1);
+    if (index < this.activeLayerIndex || this.activeLayerIndex >= this.layers.length) {
+      this.activeLayerIndex--;
+    }
+    return true;
+  }
+
+  /** Moves a layer, keeping the same layer active. */
+  moveLayer(from: number, to: number): boolean {
+    if (from === to || !this.layers[from] || !this.layers[to]) return false;
+    const active = this.activeLayer;
+    const [moved] = this.layers.splice(from, 1);
+    this.layers.splice(to, 0, moved);
+    this.activeLayerIndex = this.layers.indexOf(active);
+    return true;
+  }
+
+  /** The value that must stay see-through when pixel values are converted, if any. */
+  private get seeThroughValue(): number | null {
+    return this.transparentSlot ?? (this.layers.length > 1 ? this.backgroundValue : null);
+  }
+
+  private mapAllPixels(convert: (value: number) => number): void {
+    for (const { pixels } of this.layers) {
+      for (let i = 0; i < pixels.length; i++) {
+        pixels[i] = convert(pixels[i]);
+      }
     }
   }
 
@@ -474,7 +643,8 @@ export class Graphic {
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (x >= newWidth || y >= newHeight) {
-          if (this.pixels[y * this.width + x] !== this.backgroundValue) {
+          const idx = y * this.width + x;
+          if (this.layers.some((layer) => layer.pixels[idx] !== this.backgroundValue)) {
             return true;
           }
         }
@@ -495,17 +665,19 @@ export class Graphic {
     if (newWidth <= 0 || newHeight <= 0 || (newWidth === this.width && newHeight === this.height)) {
       return;
     }
-    const newPixels = new Uint8Array(newWidth * newHeight).fill(this.backgroundValue);
     const copyW = Math.min(this.width, newWidth);
     const copyH = Math.min(this.height, newHeight);
-    for (let y = 0; y < copyH; y++) {
-      for (let x = 0; x < copyW; x++) {
-        newPixels[y * newWidth + x] = this.pixels[y * this.width + x];
+    for (const layer of this.layers) {
+      const newPixels = new Uint8Array(newWidth * newHeight).fill(this.backgroundValue);
+      for (let y = 0; y < copyH; y++) {
+        for (let x = 0; x < copyW; x++) {
+          newPixels[y * newWidth + x] = layer.pixels[y * this.width + x];
+        }
       }
+      layer.pixels = newPixels;
     }
     this.width = newWidth;
     this.height = newHeight;
-    this.pixels = newPixels;
   }
 
   resizeCharset(newCharWidth: number, newCharHeight: number): void {
@@ -664,10 +836,7 @@ export class Graphic {
   }
 
   hasDrawnPixels(): boolean {
-    for (let i = 0; i < this.pixels.length; i++) {
-      if (this.pixels[i] !== this.backgroundValue) return true;
-    }
-    return false;
+    return this.layers.some((layer) => layer.pixels.some((v) => v !== this.backgroundValue));
   }
 
   /**
@@ -676,12 +845,9 @@ export class Graphic {
    */
   private slotsToDirect(paletteSize: number): void {
     const colorOf = (slot: number) => (this.slots[slot] ?? slot) % paletteSize;
-    for (let i = 0; i < this.pixels.length; i++) {
-      this.pixels[i] = colorOf(this.pixels[i]);
-    }
-    if (this.transparentSlot !== null) {
-      this.transparentSlot = colorOf(this.transparentSlot);
-    }
+    const bg = this.seeThroughValue;
+    this.mapAllPixels(colorOf);
+    if (bg !== null) this.transparentSlot = colorOf(bg);
   }
 
   /**
@@ -691,7 +857,7 @@ export class Graphic {
   directToSlots(newDepth: ColorDepth = this.depth): void {
     const slots = Array.from({ length: newDepth }, (_, i) => this.slots[i] ?? i);
 
-    const bg = this.transparentSlot;
+    const bg = this.seeThroughValue;
     if (bg !== null) {
       const bgAt = slots.indexOf(bg);
       if (bgAt > 0) slots[bgAt] = slots[0];
@@ -699,7 +865,7 @@ export class Graphic {
       this.transparentSlot = 0;
     }
 
-    const used = new Set(this.pixels);
+    const used = new Set(this.layers.flatMap((layer) => [...new Set(layer.pixels)]));
     const slotOf = new Map<number, number>();
     const taken = new Set<number>(bg !== null ? [0] : []);
     slots.forEach((color, slot) => {
@@ -721,9 +887,7 @@ export class Graphic {
       }
     }
 
-    for (let i = 0; i < this.pixels.length; i++) {
-      this.pixels[i] = slotOf.get(this.pixels[i])!;
-    }
+    this.mapAllPixels((color) => slotOf.get(color)!);
     this.slots = slots;
   }
 
@@ -754,23 +918,29 @@ export class Graphic {
     if (newDepth === 256) {
       // Slotted (1..7 bpp) -> 8bpp direct:
       // Map each pixel from its slot index to the palette index it currently points to
-      for (let i = 0; i < this.pixels.length; i++) {
-        const slot = this.pixels[i];
-        this.pixels[i] = this.slots[slot] ?? slot;
-      }
+      const colorOf = (slot: number) => this.slots[slot] ?? slot;
+      const bg = this.seeThroughValue;
+      this.mapAllPixels(colorOf);
+      if (bg !== null) this.transparentSlot = colorOf(bg);
       this.slots = [];
     } else if (oldDepth === 256) {
       // 8bpp direct -> slotted (1..7 bpp):
       // Collect unique palette colors used
       const uniqueColors: number[] = [];
       const seen = new Set<number>();
-      for (let i = 0; i < this.pixels.length; i++) {
-        const c = this.pixels[i];
+      const addColor = (c: number) => {
         if (!seen.has(c)) {
           seen.add(c);
           uniqueColors.push(c);
         }
+      };
+      // The background must stay see-through between layers, so give it slot 0
+      const bg = this.seeThroughValue;
+      if (bg !== null && (bg !== 0 || this.layers.length > 1)) {
+        addColor(bg);
+        this.transparentSlot = 0;
       }
+      for (const layer of this.layers) layer.pixels.forEach(addColor);
       const newSlots: number[] = [];
       const colorToSlot = new Map<number, number>();
       for (let i = 0; i < newDepth; i++) {
@@ -779,14 +949,7 @@ export class Graphic {
         colorToSlot.set(palIdx, i);
       }
       this.slots = newSlots;
-      for (let i = 0; i < this.pixels.length; i++) {
-        const c = this.pixels[i];
-        if (colorToSlot.has(c)) {
-          this.pixels[i] = colorToSlot.get(c)!;
-        } else {
-          this.pixels[i] = c % newDepth;
-        }
-      }
+      this.mapAllPixels((c) => colorToSlot.get(c) ?? c % newDepth);
     } else {
       // Slotted to Slotted (1..7 bpp):
       while (this.slots.length < newDepth) {
@@ -798,16 +961,10 @@ export class Graphic {
         if (newDepth === 2) {
           // Down to 1bpp: background becomes 0, anything else becomes 1
           const bg = this.backgroundValue;
-          for (let i = 0; i < this.pixels.length; i++) {
-            this.pixels[i] = this.pixels[i] === bg ? 0 : 1;
-          }
+          this.mapAllPixels((v) => (v === bg ? 0 : 1));
           if (this.transparentSlot !== null) this.transparentSlot = 0;
         } else {
-          for (let i = 0; i < this.pixels.length; i++) {
-            if (this.pixels[i] >= newDepth) {
-              this.pixels[i] = this.pixels[i] % newDepth;
-            }
-          }
+          this.mapAllPixels((v) => v % newDepth);
           if (this.transparentSlot !== null) this.transparentSlot %= newDepth;
         }
       }
@@ -1158,8 +1315,10 @@ export class Graphic {
         { ...this.palette },
         [...this.slots],
         this.transparentSlot,
-        this.clonePixels()
+        new Uint8Array(0)
       );
+      copy.layers = this.layers.map((layer) => ({ ...layer, pixels: new Uint8Array(layer.pixels) }));
+      copy.activeLayerIndex = this.activeLayerIndex;
     }
     copy.zoomIndex = this.zoomIndex;
     if (this.tracingImage) {
@@ -1212,15 +1371,18 @@ export class Graphic {
       }
       base.pixels = charStrings;
     } else {
-      // Sprites: entire sprite in a single string
-      if (useTwoHexChars) {
-        base.pixels = Array.from(this.pixels)
-          .map((p) => p.toString(16).padStart(2, '0'))
-          .join('');
+      const digits = useTwoHexChars ? 2 : 1;
+      const only = this.layers[0];
+      if (this.layers.length === 1 && only.visible && only.name === DEFAULT_LAYER_NAME) {
+        // Entire sprite in a single string
+        base.pixels = pixelsToHex(only.pixels, digits);
       } else {
-        base.pixels = Array.from(this.pixels)
-          .map((p) => p.toString(16))
-          .join('');
+        base.layers = this.layers.map((layer) => ({
+          name: layer.name,
+          visible: layer.visible,
+          pixels: pixelsToHex(layer.pixels, digits),
+        }));
+        base.active_layer = this.activeLayerIndex;
       }
     }
 
@@ -1301,16 +1463,16 @@ export class Graphic {
       return graphic;
     }
 
-    if (typeof json.pixels === 'string') {
-      if (useTwoHexChars && json.pixels.length === graphic.pixels.length * 2) {
-        for (let i = 0; i < graphic.pixels.length; i++) {
-          graphic.pixels[i] = parseInt(json.pixels.slice(i * 2, i * 2 + 2), 16) || 0;
-        }
-      } else {
-        for (let i = 0; i < json.pixels.length && i < graphic.pixels.length; i++) {
-          graphic.pixels[i] = parseInt(json.pixels[i], 16) || 0;
-        }
-      }
+    if (graphic.isSprite() && json.layers && json.layers.length > 0) {
+      graphic.layers = json.layers.map((layer) => {
+        const pixels = new Uint8Array(width * height);
+        readHexPixels(layer.pixels, useTwoHexChars, pixels);
+        return { name: layer.name, visible: layer.visible !== false, pixels };
+      });
+      const active = Math.trunc(json.active_layer ?? 0) || 0;
+      graphic.activeLayerIndex = Math.max(0, Math.min(active, graphic.layers.length - 1));
+    } else if (typeof json.pixels === 'string') {
+      readHexPixels(json.pixels, useTwoHexChars, graphic.pixels);
     } else if (Array.isArray(json.pixels)) {
       if (json.pixels.length > 0 && typeof json.pixels[0] === 'string') {
         const charStrs = json.pixels as string[];
@@ -1334,16 +1496,7 @@ export class Graphic {
           }
         } else {
           // If a sprite was stored as an array of strings
-          const flatStr = charStrs.join('');
-          if (useTwoHexChars && flatStr.length === graphic.pixels.length * 2) {
-            for (let i = 0; i < graphic.pixels.length; i++) {
-              graphic.pixels[i] = parseInt(flatStr.slice(i * 2, i * 2 + 2), 16) || 0;
-            }
-          } else {
-            for (let i = 0; i < flatStr.length && i < graphic.pixels.length; i++) {
-              graphic.pixels[i] = parseInt(flatStr[i], 16) || 0;
-            }
-          }
+          readHexPixels(charStrs.join(''), useTwoHexChars, graphic.pixels);
         }
       } else {
         // Flat number array (backward compatibility)

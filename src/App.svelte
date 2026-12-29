@@ -10,6 +10,7 @@
   import PalettePanel from './ui/PalettePanel.svelte';
   import ToolsPanel from './ui/ToolsPanel.svelte';
   import GraphicsPanel from './ui/GraphicsPanel.svelte';
+  import LayersPanel from './ui/LayersPanel.svelte';
   import MenuBar from './ui/MenuBar.svelte';
   import StatusBar, { type SaveStatus } from './ui/StatusBar.svelte';
   import HelpModal, { type HelpTab } from './ui/HelpModal.svelte';
@@ -21,6 +22,7 @@
   } from './model/storage';
   import {
     copyFromGraphic,
+    copyMergedFromGraphic,
     pasteToGraphic,
     getMemoryClipboard,
   } from './model/clipboard';
@@ -45,7 +47,7 @@
     }
     if (p.graphics.length === 1) {
       const g = p.graphics[0];
-      if (g.name === 'sprite 1' && g.width === 24 && g.height === 21 && !g.hasDrawnPixels()) {
+      if (g.name === 'sprite 1' && g.width === 24 && g.height === 21 && g.layers.length === 1 && !g.hasDrawnPixels()) {
         return new Project();
       }
       if (g.name === 'FatPixel' && g.width === 160 && g.height === 200) {
@@ -175,6 +177,17 @@
     stateVersion;
     if (project.graphics.length === 0) return null;
     return project.graphics[activeGraphicIndex] ?? project.graphics[0] ?? null;
+  });
+
+  /** Hidden layers can't be edited, since the changes wouldn't be seen. */
+  let isActiveLayerHidden = $derived.by(() => {
+    stateVersion;
+    return Boolean(activeGraphic?.isSprite() && !activeGraphic.activeLayer.visible);
+  });
+
+  let hasLayers = $derived.by(() => {
+    stateVersion;
+    return (activeGraphic?.layers.length ?? 0) > 1;
   });
 
   let activePalette = $derived.by(() => {
@@ -690,10 +703,11 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      const pixels = activeGraphic.mergedPixels();
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          const val = activeGraphic.get(x, y);
-          if (val === null || activeGraphic.transparentSlot === val) continue;
+          const val = pixels[y * w + x];
+          if (activeGraphic.transparentSlot === val) continue;
           const col = slotColor(activeGraphic, activePalette, val);
           ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
           ctx.fillRect(x, y, 1, 1);
@@ -781,7 +795,6 @@
     pushHistorySnapshot();
     const dup = src.clone();
     dup.name = `${src.name} copy`;
-    dup.pixels = src.clonePixels();
     project.graphics = [
       ...project.graphics.slice(0, idx + 1),
       dup,
@@ -832,8 +845,61 @@
     notifyGraphicChange();
   }
 
+  /** Runs a change to the active sprite's layers as one undo step. */
+  function changeLayers(change: (g: Graphic) => boolean) {
+    if (!activeGraphic?.isSprite()) return;
+    canvasRef?.commitFloatingPaste();
+    const before = createProjectSnapshot();
+    if (!change(activeGraphic)) return;
+    history.pushSnapshot(before);
+    historyVersion++;
+    notifyGraphicChange();
+  }
+
+  function selectLayer(idx: number) {
+    if (!activeGraphic?.isSprite() || idx === activeGraphic.activeLayerIndex) return;
+    canvasRef?.commitFloatingPaste();
+    activeGraphic.activeLayerIndex = idx;
+    stateVersion++;
+  }
+
+  function addLayer() {
+    changeLayers((g) => g.addLayer(project.paletteOf(g)));
+  }
+
+  function duplicateLayer(idx: number) {
+    changeLayers((g) => g.duplicateLayer(idx, project.paletteOf(g)));
+  }
+
+  function deleteLayer(idx: number) {
+    changeLayers((g) => g.deleteLayer(idx));
+  }
+
+  function reorderLayers(fromIdx: number, toIdx: number) {
+    changeLayers((g) => g.moveLayer(fromIdx, toIdx));
+  }
+
+  function toggleLayerVisibility(idx: number) {
+    changeLayers((g) => {
+      const layer = g.layers[idx];
+      if (!layer) return false;
+      layer.visible = !layer.visible;
+      return true;
+    });
+  }
+
+  function renameLayer(idx: number, name: string) {
+    changeLayers((g) => {
+      const layer = g.layers[idx];
+      const newName = name.trim();
+      if (!layer || !newName || newName === layer.name) return false;
+      layer.name = newName;
+      return true;
+    });
+  }
+
   function handleClear() {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     canvasRef?.deselect();
     pushHistorySnapshot();
@@ -852,8 +918,14 @@
     clipboardHasItem = true;
   }
 
+  function handleCopyMerged() {
+    if (!activeGraphic?.isSprite()) return;
+    copyMergedFromGraphic(activeGraphic, activePalette, canvasRef?.getSelection());
+    clipboardHasItem = true;
+  }
+
   function handlePaste() {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     const item = getMemoryClipboard();
     if (!item) return;
     if (canvasRef) {
@@ -870,7 +942,7 @@
   }
 
   function handleInvert() {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     if (activeGraphic.depth !== 2) return;
     pushHistorySnapshot();
@@ -883,7 +955,7 @@
   }
 
   function handleShift(dx: number, dy: number) {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -893,7 +965,7 @@
   }
 
   function handleRotate(clockwise: boolean) {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -903,7 +975,7 @@
   }
 
   function handleMirrorH() {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -913,7 +985,7 @@
   }
 
   function handleMirrorV() {
-    if (!activeGraphic) return;
+    if (!activeGraphic || isActiveLayerHidden) return;
     canvasRef?.commitFloatingPaste();
     pushHistorySnapshot();
     const charIdx = activeGraphic.isCharset() ? activeCharIndex : undefined;
@@ -1077,7 +1149,11 @@
         handleInvert();
       } else if (e.key.toLowerCase() === 'c') {
         e.preventDefault();
-        handleCopy();
+        if (e.shiftKey && activeGraphic?.isSprite()) {
+          handleCopyMerged();
+        } else {
+          handleCopy();
+        }
       } else if (e.key.toLowerCase() === 'v') {
         e.preventDefault();
         handlePaste();
@@ -1318,6 +1394,8 @@
     onUndo={handleUndo}
     onRedo={handleRedo}
     onCopy={handleCopy}
+    onCopyMerged={handleCopyMerged}
+    {hasLayers}
     onPaste={handlePaste}
     onDeselect={handleDeselect}
     isCharset={activeGraphic?.isCharset() ?? false}
@@ -1385,6 +1463,7 @@
         bind:brushShape
         bind:brushSize
         bind:fillMode
+        {hasLayers}
         canInvert={activeGraphic ? activeGraphic.depth === 2 : false}
         isScreen={activeGraphic?.isScreen() ?? false}
         isCharset={activeGraphic?.isCharset() ?? false}
@@ -1431,6 +1510,7 @@
           }}
           onHoverChange={(pt) => (hoverPt = pt)}
           onClear={handleClear}
+          onShowLayer={() => activeGraphic && toggleLayerVisibility(activeGraphic.activeLayerIndex)}
           onTracingChange={() => {
             stateVersion++;
             markDirty();
@@ -1492,7 +1572,24 @@
           onDuplicateGraphic={duplicateGraphic}
           onDeleteGraphic={deleteGraphic}
           onReorderGraphics={reorderGraphics}
-        />
+        >
+          {#snippet layers()}
+            {#if activeGraphic?.isSprite()}
+              <LayersPanel
+                {project}
+                graphic={activeGraphic}
+                projectRevision={stateVersion}
+                onSelect={selectLayer}
+                onAdd={addLayer}
+                onDuplicate={duplicateLayer}
+                onDelete={deleteLayer}
+                onReorder={reorderLayers}
+                onToggleVisibility={toggleLayerVisibility}
+                onRename={renameLayer}
+              />
+            {/if}
+          {/snippet}
+        </GraphicsPanel>
       </div>
     </aside>
   </div>

@@ -62,7 +62,7 @@ export function formatFatpixelCsvHeader(graphic: Graphic): string {
  * Exports a Graphic (Sprite, Charset, or Screen) to CSV string format.
  *
  * Includes the `# Fatpixel; ...` metadata header on the first line.
- * - For Sprites: Row-by-row across sprite width x height, 1 decimal slot index per pixel.
+ * - For Sprites: Visible layers merged, row-by-row across sprite width x height, 1 decimal slot index per pixel.
  * - For Charsets: Sequential ROM order (Char 0 row 0..ch-1, then Char 1 row 0..ch-1, ..., Char N).
  *   Each line contains `charWidth` (e.g. 8) decimal palette slot indices.
  * - For Screens:
@@ -126,7 +126,7 @@ export function exportGraphicToCsv(graphic: Graphic): string {
   for (let y = 0; y < h; y++) {
     const row: number[] = [];
     for (let x = 0; x < w; x++) {
-      row.push(graphic.get(x, y) ?? 0);
+      row.push(graphic.getMerged(x, y) ?? 0);
     }
     csv += row.join(',') + '\n';
   }

@@ -8,6 +8,7 @@
     brushSize = $bindable(1),
     fillMode = $bindable(false),
     canInvert = true,
+    hasLayers = false,
     isScreen = false,
     isCharset = false,
     hasTracingImage = false,
@@ -29,6 +30,7 @@
     brushSize: number;
     fillMode: boolean;
     canInvert?: boolean;
+    hasLayers?: boolean;
     isScreen?: boolean;
     isCharset?: boolean;
     hasTracingImage?: boolean;
@@ -166,9 +168,9 @@
     <button
       class="action-btn"
       onclick={() => onClear?.()}
-      title={isCharset ? 'Clear active character (Delete / Backspace)' : 'Clear entire graphic'}
+      title={isCharset ? 'Clear active character (Delete / Backspace)' : hasLayers ? 'Clear the active layer' : 'Clear entire graphic'}
     >
-      🗑 Clear Graphic
+      🗑 {hasLayers ? 'Clear Layer' : 'Clear Graphic'}
     </button>
     <button
       class="action-btn"
@@ -176,7 +178,7 @@
       onclick={() => onInvert?.()}
       title={canInvert ? 'Invert all monochrome pixels (0 ↔ 1)' : 'Invert is only available for monochrome (1bpp) graphics'}
     >
-      ◐ Invert Graphic
+      ◐ {hasLayers ? 'Invert Layer' : 'Invert Graphic'}
     </button>
   </div>
 

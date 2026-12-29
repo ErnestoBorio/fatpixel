@@ -66,6 +66,7 @@
         { key: shortcuts.undo, desc: 'Undo last stroke or change' },
         { key: shortcuts.redo, desc: 'Redo previously undone change' },
         { key: shortcuts.copy, desc: 'Copy selected rectangular area or entire graphic / screen' },
+        { key: shortcuts.copyMerged, desc: 'Copy merged: like Copy, but from all visible layers of a sprite' },
         { key: shortcuts.paste, desc: 'Paste copied pixels or screen cells as a movable floating layer' },
         { key: 'Enter', desc: 'Merge / commit pasted floating layer onto graphic or screen' },
         { key: 'Del / ⌫', desc: 'Clear selected pixels/cells to background / Discard floating paste' },
@@ -321,7 +322,19 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">2. Drawing & Editing Tools</h4>
+                <h4 class="workflow-title">2. Sprite Layers</h4>
+                <ul class="workflow-list">
+                  <li><strong>Stacking:</strong> New and imported sprites have one layer, <em>Main</em>. Click <strong>+Layer</strong> in the <em>Layers</em> list to add more. Higher layers cover lower ones; drag them to change the order.</li>
+                  <li><strong>Active Layer:</strong> Drawing, copying, pasting, shifting, flipping, rotating, and clearing only change the selected layer. Size, colors, and bit depth apply to the whole sprite.</li>
+                  <li><strong>See-through Pixels:</strong> Background pixels let lower layers show through, so painting with the background color erases.</li>
+                  <li><strong>Hide & Rename:</strong> Click the eye to hide or show a layer. Hidden layers can't be edited. Double-click a name to rename it.</li>
+                  <li><strong>Copy Merged:</strong> <em>Edit &gt; Copy Merged</em> (<kbd>{shortcuts.copyMerged}</kbd>) copies the selection, or the whole sprite, as seen across all visible layers.</li>
+                  <li><strong>Exporting:</strong> PNG, CSV, and binary exports merge the visible layers into one image. Project files (.pxp) keep the layers.</li>
+                </ul>
+              </div>
+
+              <div class="workflow-card">
+                <h4 class="workflow-title">3. Drawing & Editing Tools</h4>
                 <ul class="workflow-list">
                   <li><strong>Primary vs. Secondary Color:</strong> Left-click and drag draws with the Primary color/slot; Right-click and drag draws with the Secondary color (or Background Slot 0 in slotted modes). Press <kbd>X</kbd> to swap them.</li>
                   <li><strong>Line Tool Single-Click:</strong> Clicking and releasing on the same pixel with the <em>Line</em> tool paints that single pixel directly, just like the Pencil tool. Dragging creates straight lines.</li>
@@ -332,7 +345,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">3. Panning & Navigating the View</h4>
+                <h4 class="workflow-title">4. Panning & Navigating the View</h4>
                 <ul class="workflow-list">
                   <li><strong>Hold Spacebar:</strong> Holding <kbd>Space</kbd> temporarily switches to the Pan tool. Drag with the mouse from <em>inside</em> the graphic area to pan. Releasing Space immediately restores your previous drawing tool.</li>
                   <li><strong>Pan Tool:</strong> Press <kbd>P</kbd> or click the Pan tool in the toolbar. Clicking and dragging from <em>inside</em> the image pans the canvas view. Hovering inside shows the 4-way arrow cursor.</li>
@@ -342,7 +355,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">4. Selection, Copying, Pasting & History</h4>
+                <h4 class="workflow-title">5. Selection, Copying, Pasting & History</h4>
                 <ul class="workflow-list">
                   <li><strong>Select Tool (<kbd>M</kbd>):</strong> Drag across the graphic to select a rectangular portion; animated marching ants outline the selection. In Screens, selection snaps to character cells. Clicking inside the graphic or on the space around it clears the selection. Deselect at any time with <kbd>{shortcuts.deselect}</kbd> (or <em>Edit &gt; Deselect</em>).</li>
                   <li><strong>Copy (<kbd>{shortcuts.copy}</kbd>):</strong> If an area is selected, copies only the selected pixels or cells to the clipboard. If nothing is selected, copies the entire graphic, active character, or full screen.</li>
@@ -356,7 +369,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">5. Shifting & Rotating</h4>
+                <h4 class="workflow-title">6. Shifting & Rotating</h4>
                 <ul class="workflow-list">
                   <li><strong>Nudge / Shift:</strong> Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd> keys (or the Tools panel buttons) to shift the entire artwork by 1 pixel (or 1 character cell on Screens) with edge wrapping.</li>
                   <li><strong>Rotate:</strong> Press <kbd>&gt;</kbd> to rotate 90° clockwise, or <kbd>&lt;</kbd> to rotate 90° counter-clockwise.</li>
@@ -365,7 +378,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">6. Screens & Character Matrix Editing</h4>
+                <h4 class="workflow-title">7. Screens & Character Matrix Editing</h4>
                 <ul class="workflow-list">
                   <li><strong>Text & Tile Screens:</strong> Create full-screen text or tile layouts (e.g. 40×25 grid) configured with custom columns and rows. Each cell stores a character code and per-cell color attributes.</li>
                   <li><strong>Linked Charset:</strong> Every screen references a charset that provides the glyphs for its character codes. Choose or switch which charset is linked using the dropdown in the <em>Characters</em> panel header or from <em>Graphic &gt; Linked Charset</em>.</li>
@@ -382,7 +395,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">7. Charset & Tile Editing</h4>
+                <h4 class="workflow-title">8. Charset & Tile Editing</h4>
                 <ul class="workflow-list">
                   <li><strong>256-Character Font:</strong> Charsets hold 256 individual characters. Switch between them using the top-left navigation bar (<kbd>◀</kbd> / <kbd>▶</kbd>) or arrow keys (<kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>).</li>
                   <li><strong>Character Swapping:</strong> Right-click any character in the 256-character sheet view to instantly swap its position and bitmap with the currently active character.</li>
@@ -393,7 +406,7 @@
               </div>
 
               <div class="workflow-card">
-                <h4 class="workflow-title">8. Project & File I/O</h4>
+                <h4 class="workflow-title">9. Project & File I/O</h4>
                 <ul class="workflow-list">
                   <li><strong>Project (.pxp):</strong> Save complete projects (<kbd>{shortcuts.save}</kbd>) with all sprites, charsets, screens, custom palettes, and configurations.</li>
                   <li><strong>PNG Export:</strong> Export high-resolution PNG images with pixel scaling and optional transparent backgrounds.</li>

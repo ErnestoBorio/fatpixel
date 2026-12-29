@@ -48,6 +48,7 @@
     onHoverChange,
     onClear,
     onTracingChange,
+    onShowLayer,
   } = $props<{
     project?: Project;
     graphic?: Graphic | null;
@@ -72,6 +73,7 @@
     onHoverChange?: (hover: { x: number; y: number } | null) => void;
     onClear?: () => void;
     onTracingChange?: () => void;
+    onShowLayer?: () => void;
   }>();
 
 
@@ -366,6 +368,12 @@
   );
   let isDirect = $derived(isDirectColorMode(graphic, palette));
 
+  // Drawing on a hidden layer would change it without showing anything, so it isn't allowed
+  let hiddenLayerName = $derived.by(() => {
+    projectRevision;
+    return graphic?.isSprite() && !graphic.activeLayer.visible ? graphic.activeLayer.name : null;
+  });
+
   export function zoomIn() {
     if (zoomIndex < ZOOM_LEVELS.length - 1) {
       zoomIndex++;
@@ -549,7 +557,7 @@
   }
 
   export function deleteSelection(): boolean {
-    if (!selectionRect) return false;
+    if (!selectionRect || hiddenLayerName !== null) return false;
     pushHistory();
     let changed = false;
     for (let ly = 0; ly < selectionRect.h; ly++) {
@@ -698,6 +706,36 @@
       return graphic.getCharPixel(activeCharIndex, x, y);
     }
     return graphic.get(x, y);
+  }
+
+  /** What is seen at a position: for sprites, all visible layers combined. */
+  function getVisibleVal(x: number, y: number): number | null {
+    return graphic.isSprite() ? graphic.getMerged(x, y) : getPixelVal(x, y);
+  }
+
+  /**
+   * The sprite as it currently looks, with the floating paste and the shape being dragged placed
+   * on the active layer, so that higher layers cover them.
+   */
+  function spriteDisplayPixels(): Uint8Array {
+    if (!floatingPaste && previewPoints.length === 0) return graphic.mergedPixels();
+    const active = graphic.clonePixels();
+    if (floatingPaste) {
+      for (let ly = 0; ly < floatingPaste.height; ly++) {
+        for (let lx = 0; lx < floatingPaste.width; lx++) {
+          const gx = floatingPaste.x + lx;
+          const gy = floatingPaste.y + ly;
+          const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
+          if (inDrawBounds(gx, gy) && val !== graphic.transparentSlot) {
+            active[gy * graphic.width + gx] = val;
+          }
+        }
+      }
+    }
+    for (const pt of previewPoints) {
+      if (inDrawBounds(pt.x, pt.y)) active[pt.y * graphic.width + pt.x] = paintValue;
+    }
+    return graphic.mergedPixels(active);
   }
 
   function setPixelVal(x: number, y: number, val: number): boolean {
@@ -913,6 +951,10 @@
       return;
     }
 
+    const spritePixels = graphic.isSprite() ? spriteDisplayPixels() : null;
+    const displayVal = (x: number, y: number) =>
+      spritePixels ? spritePixels[y * graphic.width + x] : getPixelVal(x, y);
+
     if (tracing) {
       if (!spriteBufferCanvas) {
         spriteBufferCanvas = document.createElement('canvas');
@@ -929,36 +971,11 @@
 
         for (let y = 0; y < drawHeight; y++) {
           for (let x = 0; x < drawWidth; x++) {
-            const val = getPixelVal(x, y);
+            const val = displayVal(x, y);
             if (val === null || graphic.transparentSlot === val) continue;
             const col = slotColor(graphic, palette, val);
             bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             bCtx.fillRect(x * pxW, y * pxH, pxW, pxH);
-          }
-        }
-
-        if (floatingPaste) {
-          for (let ly = 0; ly < floatingPaste.height; ly++) {
-            for (let lx = 0; lx < floatingPaste.width; lx++) {
-              const gx = floatingPaste.x + lx;
-              const gy = floatingPaste.y + ly;
-              if (!inDrawBounds(gx, gy)) continue;
-              const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
-              if (val === null || graphic.transparentSlot === val) continue;
-              const col = slotColor(graphic, palette, val);
-              bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-              bCtx.fillRect(gx * pxW, gy * pxH, pxW, pxH);
-            }
-          }
-        }
-
-        if (previewPoints.length > 0) {
-          const col = slotColor(graphic, palette, paintValue);
-          bCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-          for (const pt of previewPoints) {
-            if (inDrawBounds(pt.x, pt.y)) {
-              bCtx.fillRect(pt.x * pxW, pt.y * pxH, pxW, pxH);
-            }
           }
         }
 
@@ -974,7 +991,7 @@
       // Render pixels for Sprite or Charset
       for (let y = 0; y < drawHeight; y++) {
         for (let x = 0; x < drawWidth; x++) {
-          const val = getPixelVal(x, y);
+          const val = displayVal(x, y);
           if (val === null || graphic.transparentSlot === val) continue;
           const col = slotColor(graphic, palette, val);
           ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
@@ -982,8 +999,8 @@
         }
       }
 
-      // Floating paste layer (virtual second layer)
-      if (floatingPaste) {
+      // Floating paste layer (sprites already include it in their layers)
+      if (floatingPaste && !spritePixels) {
         for (let ly = 0; ly < floatingPaste.height; ly++) {
           for (let lx = 0; lx < floatingPaste.width; lx++) {
             const gx = floatingPaste.x + lx;
@@ -999,7 +1016,7 @@
       }
 
       // Geometry preview layer (Line, Rect, Ellipse)
-      if (previewPoints.length > 0) {
+      if (previewPoints.length > 0 && !spritePixels) {
         const col = slotColor(graphic, palette, paintValue);
         ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
         for (const pt of previewPoints) {
@@ -1377,6 +1394,7 @@
     const bgValue = graphic.backgroundValue;
     const bg = slotColor(graphic, palette, bgValue);
     const bgCss = `rgb(${bg.r},${bg.g},${bg.b})`;
+    const pixels = spriteDisplayPixels();
 
     // 1x Preview (1:1 pixels)
     if (preview1xCanvasElem) {
@@ -1392,25 +1410,11 @@
         ctx1.fillRect(0, 0, targetW, targetH);
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
-            const val = graphic.get(x, y);
-            if (val === null || val === bgValue) continue;
+            const val = pixels[y * w + x];
+            if (val === bgValue) continue;
             const col = slotColor(graphic, palette, val);
             ctx1.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
             ctx1.fillRect(x * aspect, y, aspect, 1);
-          }
-        }
-        if (floatingPaste) {
-          for (let ly = 0; ly < floatingPaste.height; ly++) {
-            for (let lx = 0; lx < floatingPaste.width; lx++) {
-              const gx = floatingPaste.x + lx;
-              const gy = floatingPaste.y + ly;
-              if (gx < 0 || gy < 0 || gx >= w || gy >= h) continue;
-              const val = floatingPaste.pixels[ly * floatingPaste.width + lx];
-              if (val === null || graphic.transparentSlot === val) continue;
-              const col = slotColor(graphic, palette, val);
-              ctx1.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-              ctx1.fillRect(gx * aspect, gy, aspect, 1);
-            }
           }
         }
       }
@@ -1434,8 +1438,8 @@
         } else {
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
-              const val = graphic.get(x, y);
-              if (val === null || val === bgValue) continue;
+              const val = pixels[y * w + x];
+              if (val === bgValue) continue;
               const col = slotColor(graphic, palette, val);
               ctx2.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
               ctx2.fillRect(x * aspect * 2, y * 2, aspect * 2, 2);
@@ -1463,8 +1467,8 @@
         } else {
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
-              const val = graphic.get(x, y);
-              if (val === null || val === bgValue) continue;
+              const val = pixels[y * w + x];
+              if (val === bgValue) continue;
               const col = slotColor(graphic, palette, val);
               ctx3.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
               ctx3.fillRect(x * aspect * 3, y * 3, aspect * 3, 3);
@@ -1802,7 +1806,7 @@
     }
 
     if (effectiveTool === 'eyedropper') {
-      const val = getPixelVal(pt.x, pt.y);
+      const val = getVisibleVal(pt.x, pt.y);
       if (val !== null) {
         if (e.button === 0) {
           if (!isDirect && graphic.depth === 2 && val === 0) {
@@ -1818,6 +1822,8 @@
     }
 
 
+
+    if (hiddenLayerName !== null) return;
 
     paintValue = getEffectivePaintValue(e.button);
 
@@ -2589,6 +2595,13 @@
     {/if}
   {/if}
 
+  {#if hiddenLayerName !== null}
+    <div class="hidden-layer-notice" role="status">
+      <span class="hidden-layer-text">“{hiddenLayerName}” is hidden. Show it to edit.</span>
+      <button type="button" class="hidden-layer-btn" onclick={() => onShowLayer?.()}>Show</button>
+    </div>
+  {/if}
+
   <!-- Floating Zoom Toolbar -->
   <div class="zoom-toolbar">
     <button class="zoom-btn" onclick={zoomOut} title="Zoom Out (-)">−</button>
@@ -2628,6 +2641,43 @@
     image-rendering: pixelated;
   }
   /* macOS Floating HUD Island */
+  .hidden-layer-notice {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    padding: 5px 6px 5px 12px;
+    background: rgba(30, 30, 38, 0.94);
+    border: 1px solid rgba(255, 204, 0, 0.4);
+    border-radius: 999px;
+    color: #f5f5f7;
+    font-size: 11px;
+    z-index: 30;
+  }
+  .hidden-layer-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hidden-layer-btn {
+    flex-shrink: 0;
+    padding: 3px 10px;
+    background: #0a84ff;
+    border: none;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .hidden-layer-btn:hover {
+    background: #0071e3;
+  }
   .zoom-toolbar {
     position: absolute;
     bottom: 14px;

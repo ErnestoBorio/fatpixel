@@ -13,6 +13,7 @@ Use the app online: [https://ernestoborio.github.io/fatpixel/](https://ernestobo
 - **Palettes**: 2, 4, 8, 16, 32, 64, 128 and 256 colors.
 - **Built-in palettes**: C64 Pepto, Drean16, ZX Spectrum 16, VGA 256, etc.
 - **Drawing Tools**: Pencil, Line, Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate, and Mirror.
+- **Sprite layers**: Reorder, hide, rename, and copy merged. Exports merge the visible layers.
 - **Project Files & Export**: Git-friendly format `.pxp` JSON based, PNG export, and CSV binary tables.
 - **Undo / Redo**: Multi-level snapshot history.
 

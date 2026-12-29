@@ -2,7 +2,9 @@
   import type { Project } from '../model/project';
   import type { Bpp, Graphic } from '../model/graphic';
   import { CHARSET_PRESETS, type CharsetPresetType } from '../model/defaultCharset';
+  import type { Snippet } from 'svelte';
   import GraphicThumbnail from './GraphicThumbnail.svelte';
+  import { ListReorder } from './listReorder.svelte';
 
   let {
     project,
@@ -17,6 +19,7 @@
     onDuplicateGraphic,
     onDeleteGraphic,
     onReorderGraphics,
+    layers,
   } = $props<{
     project: Project;
     active: number;
@@ -30,6 +33,8 @@
     onDuplicateGraphic?: (idx: number) => void;
     onDeleteGraphic?: (idx: number) => void;
     onReorderGraphics?: (fromIdx: number, toIdx: number) => void;
+    /** Layers of the active graphic, shown above the graphics list. */
+    layers?: Snippet;
   }>();
 
   let showCharsetMenu = $state(false);
@@ -64,82 +69,11 @@
     return activeGraphic ? project.paletteOf(activeGraphic) : undefined;
   });
 
-  let draggedIdx = $state<number | null>(null);
-  let dropInsertPos = $state<number | null>(null);
-  let listElem: HTMLDivElement | null = $state(null);
-
-  function handleDragStart(e: DragEvent, idx: number) {
-    draggedIdx = idx;
-    dropInsertPos = null;
-    if (e.dataTransfer) {
-      e.dataTransfer.setData('text/plain', String(idx));
-      e.dataTransfer.effectAllowed = 'move';
-    }
-  }
-
-  function handleDragOver(e: DragEvent, idx: number) {
-    if (draggedIdx === null) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.dataTransfer) {
-      e.dataTransfer.dropEffect = 'move';
-    }
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const isTop = rect.height > 0
-      ? (e.clientY - rect.top) < rect.height / 2
-      : (e.clientY ? e.clientY < (idx + 0.5) * 40 : idx < draggedIdx);
-    dropInsertPos = isTop ? idx : idx + 1;
-  }
-
-  function handleListDragOver(e: DragEvent) {
-    if (draggedIdx === null) return;
-    e.preventDefault();
-    if (e.dataTransfer) {
-      e.dataTransfer.dropEffect = 'move';
-    }
-    if (listElem) {
-      const items = listElem.querySelectorAll('.graphic-item');
-      if (items.length > 0) {
-        const lastItem = items[items.length - 1];
-        const lastRect = lastItem.getBoundingClientRect();
-        if (lastRect.bottom > 0 && e.clientY > lastRect.bottom) {
-          dropInsertPos = project.graphics.length;
-        } else if (items[0].getBoundingClientRect().top > 0 && e.clientY < items[0].getBoundingClientRect().top) {
-          dropInsertPos = 0;
-        }
-      }
-    }
-  }
-
-  function handleContainerDragLeave(e: DragEvent) {
-    const frame = e.currentTarget as HTMLElement;
-    if (!frame.contains(e.relatedTarget as Node)) {
-      dropInsertPos = null;
-    }
-  }
-
-  function handleDrop(e: DragEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (
-      draggedIdx !== null &&
-      dropInsertPos !== null &&
-      dropInsertPos !== draggedIdx &&
-      dropInsertPos !== draggedIdx + 1
-    ) {
-      const toIdx = dropInsertPos > draggedIdx ? dropInsertPos - 1 : dropInsertPos;
-      onReorderGraphics?.(draggedIdx, toIdx);
-    }
-    draggedIdx = null;
-    dropInsertPos = null;
-  }
-
-  function handleDragEnd() {
-    draggedIdx = null;
-    dropInsertPos = null;
-  }
-
-
+  const reorder = new ListReorder(
+    '.graphic-item',
+    () => project.graphics.length,
+    (from, to) => onReorderGraphics?.(from, to)
+  );
 
   function handleInputFocus(e: FocusEvent) {
     (e.currentTarget as HTMLInputElement).select();
@@ -449,6 +383,8 @@
 
   <div class="divider"></div>
 
+  {@render layers?.()}
+
   <!-- Graphics View (bottom of panel, taking all remaining space) -->
   <div class="graphics-view-section">
     <div class="header">
@@ -503,32 +439,29 @@
       </div>
     </div>
 
-    <!-- Framed Layers List (Photoshop-style container) -->
+    <!-- Framed graphics list -->
     <div
       class="graphics-frame"
-      ondragleave={handleContainerDragLeave}
-      ondrop={handleDrop}
+      ondragleave={reorder.leave}
+      ondrop={reorder.drop}
       role="region"
       aria-label="Graphics list"
     >
       <div
         class="graphics-list"
         role="list"
-        bind:this={listElem}
-        ondragover={handleListDragOver}
-        ondrop={handleDrop}
+        ondragover={reorder.overList}
+        ondrop={reorder.drop}
       >
         {#each project.graphics as g, idx (g)}
           {@const isActive = active === idx}
-          {@const isDropBefore = dropInsertPos === idx && dropInsertPos !== draggedIdx && dropInsertPos !== (draggedIdx ?? -1) + 1}
-          {@const isDropAfter = idx === project.graphics.length - 1 && dropInsertPos === project.graphics.length && dropInsertPos !== draggedIdx && dropInsertPos !== (draggedIdx ?? -1) + 1}
           <div
-            class="graphic-item {isActive ? 'active' : ''} {draggedIdx === idx ? 'dragging' : ''} {isDropBefore ? 'drop-before' : ''} {isDropAfter ? 'drop-after' : ''}"
+            class="graphic-item {isActive ? 'active' : ''} {reorder.draggedIdx === idx ? 'dragging' : ''} {reorder.isDropBefore(idx) ? 'drop-before' : ''} {reorder.isDropAfter(idx) ? 'drop-after' : ''}"
             draggable="true"
-            ondragstart={(e) => handleDragStart(e, idx)}
-            ondragover={(e) => handleDragOver(e, idx)}
-            ondrop={handleDrop}
-            ondragend={handleDragEnd}
+            ondragstart={(e) => reorder.start(e, idx)}
+            ondragover={(e) => reorder.overItem(e, idx)}
+            ondrop={reorder.drop}
+            ondragend={reorder.end}
             role="listitem"
           >
             <button class="select-btn" onclick={() => (active = idx)} title={g.name}>

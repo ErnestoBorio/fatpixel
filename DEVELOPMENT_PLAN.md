@@ -25,6 +25,7 @@ A lightweight, browser-based pixel art editor specifically built for retro graph
 - [x] **Palettes**: 2, 4, 8, 16, 32, 64, 128, and 256 colors. Pre-loaded with C64 Pepto, Drean 64, ZX Spectrum, Amstrad CPC, MSX, VGA 256, Game Boy, NES, etc.
 - [x] **Drawing & Geometry**: Pencil, Line (Bresenham), Rectangle, Ellipse, Flood Fill, Eyedropper, Shift, Rotate 90°, Flip H/V.
 - [x] **Screen Editing**: Character stamp tool (`T`), per-cell Color tool (`K`) across all slots, Eyedropper, character matrix status indicators.
+- [x] **Sprite Layers**: Add, duplicate, delete, reorder, hide, and rename layers. Edits change the active layer only; Copy Merged and all exports use the visible layers merged; `.pxp` files keep the layers.
 - [x] **Tracing Images**: Place, scale, and fade a reference image behind a sprite.
 - [x] **Selection, Copy & Paste**: Marching ants marquee selection, floating movable paste layer, crosshair/4-way drag cursor, merge on Enter or tool switch, clipboard color/bpp matching.
 - [x] **macOS Pro App GUI Design**: Translucent frosted glass navigation, macOS segmented controls, tactile buttons, SF Pro typography, slim floating scrollbars, and floating HUD toolbars.

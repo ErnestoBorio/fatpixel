@@ -159,6 +159,15 @@ export function copyFromGraphic(
   return item;
 }
 
+/** Copies like `copyFromGraphic`, but takes what is seen across all visible layers. */
+export function copyMergedFromGraphic(
+  graphic: Graphic,
+  palette: Palette,
+  selection?: { x: number; y: number; w: number; h: number } | null
+): ClipboardItem {
+  return copyFromGraphic(graphic.flattened(), palette, selection);
+}
+
 /**
  * Converts clipboard pixels to match target graphic's color depth and palette,
  * conserving the palette and BPP as best as possible using color quantization / down-sampling.
@@ -192,13 +201,24 @@ export function convertClipboardPixels(
     if (item.rgbColors && item.rgbColors.length === len) {
       const cache = new Map<number, number>();
       for (let i = 0; i < len; i++) {
+        if (item.pixels[i] === item.transparentSlot) {
+          result[i] = targetGraphic.backgroundValue;
+          continue;
+        }
         const rgb = item.rgbColors[i];
+        const see = targetGraphic.transparentSlot;
+        const same = item.depth === 256 ? targetPalette.colors[item.pixels[i]] : undefined;
+        if (same && item.pixels[i] !== see && colorDistance(rgb, same) === 0) {
+          result[i] = item.pixels[i];
+          continue;
+        }
         const key = (rgb.r << 16) | (rgb.g << 8) | rgb.b;
         let mapped = cache.get(key);
         if (mapped === undefined) {
           let bestDist = Infinity;
           let bestIdx = 0;
           for (let p = 0; p < targetPalette.colors.length; p++) {
+            if (p === see) continue; // Solid pixels must not become see-through
             const d = colorDistance(rgb, targetPalette.colors[p]);
             if (d < bestDist) {
               bestDist = d;
@@ -234,6 +254,11 @@ export function convertClipboardPixels(
         continue;
       }
       const rgb = item.rgbColors[i];
+      const same = slotRgbs[item.pixels[i]];
+      if (item.depth === targetGraphic.depth && same && colorDistance(rgb, same) === 0) {
+        result[i] = item.pixels[i];
+        continue;
+      }
       let bestSlot = 1;
       let bestDist = Infinity;
       for (let s = 0; s < slotCount; s++) {
