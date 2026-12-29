@@ -92,7 +92,7 @@ export interface Layer {
   pixels: Uint8Array;
 }
 
-export const DEFAULT_LAYER_NAME = 'Main';
+export const DEFAULT_LAYER_NAME = 'Layer 1';
 
 export interface LayerJson {
   name: string;

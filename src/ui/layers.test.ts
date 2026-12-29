@@ -75,23 +75,23 @@ describe('layers in the app', () => {
     fire(items()[to], 'drop');
   };
 
-  it('lists Main, adds, selects and reorders layers, and undoes it', () => {
-    expect(names()).toEqual(['Main']);
+  it('lists Layer 1, adds, selects and reorders layers, and undoes it', () => {
+    expect(names()).toEqual(['Layer 1']);
     click(target.querySelector('.add-layer-btn'));
-    expect(names()).toEqual(['Layer 2', 'Main']);
+    expect(names()).toEqual(['Layer 2', 'Layer 1']);
     expect(items()[0].classList.contains('active')).toBe(true);
 
     drag(1, 0, 1);
-    expect(names()).toEqual(['Main', 'Layer 2']);
+    expect(names()).toEqual(['Layer 1', 'Layer 2']);
     expect(items()[1].classList.contains('active')).toBe(true);
 
     click(items()[0].querySelector('.select-layer-btn'));
     expect(items()[0].classList.contains('active')).toBe(true);
 
     press('z', { metaKey: true });
-    expect(names()).toEqual(['Layer 2', 'Main']);
+    expect(names()).toEqual(['Layer 2', 'Layer 1']);
     press('z', { metaKey: true });
-    expect(names()).toEqual(['Main']);
+    expect(names()).toEqual(['Layer 1']);
   });
 
   it('moves only the active layer and blocks edits while it is hidden', () => {
@@ -104,7 +104,7 @@ describe('layers in the app', () => {
     expect(pixels()).toEqual(['0000', '0100']);
 
     click(items()[1].querySelector('.visibility-btn'));
-    expect(target.querySelector('.hidden-layer-notice')?.textContent).toContain('Main');
+    expect(target.querySelector('.hidden-layer-notice')?.textContent).toContain('Layer 1');
     press('d');
     expect(pixels()).toEqual(['0000', '0100']);
 

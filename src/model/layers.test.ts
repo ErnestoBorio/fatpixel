@@ -16,7 +16,7 @@ import { createGraphicFromRgba } from './importPng';
 
 const names = (g: Graphic) => g.layers.map((l) => l.name);
 
-/** 3×1 sprite. Top: [2,0,0], Main: [1,1,0]. Merged: [2,1,0]. Top is active. */
+/** 3×1 sprite. Top: [2,0,0], Layer 1: [1,1,0]. Merged: [2,1,0]. Top is active. */
 function twoLayers(): Graphic {
   const g = Graphic.newSprite('s', 3, 1, 4);
   g.set(0, 0, 1);
@@ -27,28 +27,28 @@ function twoLayers(): Graphic {
 }
 
 describe('sprite layers', () => {
-  it('starts with a single visible layer named Main', () => {
+  it('starts with a single visible layer named Layer 1', () => {
     const g = Graphic.newSprite('s');
-    expect(names(g)).toEqual(['Main']);
+    expect(names(g)).toEqual(['Layer 1']);
     expect(g.layers[0].visible).toBe(true);
   });
 
-  it('gives imported PNGs and CSVs a single Main layer', () => {
+  it('gives imported PNGs and CSVs a single Layer 1 layer', () => {
     const png = createGraphicFromRgba('p', 1, 1, new Uint8ClampedArray([255, 0, 0, 255]));
     const csv = parseCsvToGraphic(exportGraphicToCsv(twoLayers()));
-    expect(names(png)).toEqual(['Main']);
-    expect(names(csv)).toEqual(['Main']);
+    expect(names(png)).toEqual(['Layer 1']);
+    expect(names(csv)).toEqual(['Layer 1']);
   });
 
   it('adds layers above the active one and shows higher layers on top', () => {
     const g = twoLayers();
-    expect(names(g)).toEqual(['Layer 2', 'Main']);
+    expect(names(g)).toEqual(['Layer 2', 'Layer 1']);
     expect(g.activeLayer.name).toBe('Layer 2');
     expect([...g.mergedPixels()]).toEqual([2, 1, 0]);
     expect([0, 1, 2].map((x) => g.getMerged(x, 0))).toEqual([2, 1, 0]);
 
     g.moveLayer(0, 1);
-    expect(names(g)).toEqual(['Main', 'Layer 2']);
+    expect(names(g)).toEqual(['Layer 1', 'Layer 2']);
     expect(g.activeLayer.name).toBe('Layer 2');
     expect([...g.mergedPixels()]).toEqual([1, 1, 0]);
   });
@@ -90,7 +90,7 @@ describe('sprite layers', () => {
     const g = Graphic.newSprite('s', 1, 1);
     g.addLayer();
     g.addLayer();
-    expect(names(g)).toEqual(['Layer 3', 'Layer 2', 'Main']);
+    expect(names(g)).toEqual(['Layer 3', 'Layer 2', 'Layer 1']);
     g.activeLayerIndex = 1;
     g.deleteLayer(0);
     expect(g.activeLayer.name).toBe('Layer 2');
@@ -110,7 +110,7 @@ describe('sprite layers', () => {
     expect(g.layers[1].visible).toBe(true);
 
     g.duplicateLayer(1);
-    expect(names(g)).toEqual(['Layer 2', 'Main copy', 'Main']);
+    expect(names(g)).toEqual(['Layer 2', 'Layer 1 copy', 'Layer 1']);
     g.set(0, 0, 3);
     expect(g.layers[2].pixels[0]).toBe(1);
   });
@@ -168,7 +168,7 @@ describe('copying, exporting and saving layers', () => {
     expect([part.width, ...part.pixels]).toEqual([2, 1, 0]);
     g.layers[1].visible = false;
     expect([...copyMergedFromGraphic(g, palette).pixels]).toEqual([2, 0, 0]);
-    expect(names(g)).toEqual(['Layer 2', 'Main']);
+    expect(names(g)).toEqual(['Layer 2', 'Layer 1']);
   });
 
   it('exports CSV and binary as one merged image', () => {
@@ -198,6 +198,6 @@ describe('copying, exporting and saving layers', () => {
     const json = g.toJson();
     expect(json.layers).toBeUndefined();
     expect(json.pixels).toBe('10');
-    expect(names(Graphic.fromJson(json))).toEqual(['Main']);
+    expect(names(Graphic.fromJson(json))).toEqual(['Layer 1']);
   });
 });

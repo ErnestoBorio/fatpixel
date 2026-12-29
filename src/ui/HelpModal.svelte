@@ -324,7 +324,7 @@
               <div class="workflow-card">
                 <h4 class="workflow-title">2. Sprite Layers</h4>
                 <ul class="workflow-list">
-                  <li><strong>Stacking:</strong> New and imported sprites have one layer, <em>Main</em>. Click <strong>+Layer</strong> in the <em>Layers</em> list to add more. Higher layers cover lower ones; drag them to change the order.</li>
+                  <li><strong>Stacking:</strong> New and imported sprites have one layer, <em>Layer 1</em>. Click <strong>+Layer</strong> in the <em>Layers</em> list to add more. Higher layers cover lower ones; drag them to change the order.</li>
                   <li><strong>Active Layer:</strong> Drawing, copying, pasting, shifting, flipping, rotating, and clearing only change the selected layer. Size, colors, and bit depth apply to the whole sprite.</li>
                   <li><strong>See-through Pixels:</strong> Background pixels let lower layers show through, so painting with the background color erases.</li>
                   <li><strong>Hide & Rename:</strong> Click the eye to hide or show a layer. Hidden layers can't be edited. Double-click a name to rename it.</li>
